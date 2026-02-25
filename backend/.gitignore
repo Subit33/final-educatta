@@ -1,0 +1,4 @@
+# Backend specific
+*.log
+.env
+.env.local

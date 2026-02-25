@@ -1,0 +1,1093 @@
+const db = require('../config/db');
+
+// Student Interview Management
+const getPendingStudentInterviews = async (req, res) => {
+  try {
+    const query = `
+      SELECT si.*, u.email, u.first_name, u.last_name 
+      FROM public.student_interviews si
+      JOIN public.students s ON si.student_id = s.id
+      JOIN public.users u ON s.user_id = u.id
+      WHERE si.status = 'scheduled'
+      ORDER BY si.created_at DESC
+    `;
+    
+    const result = await db.query(query);
+    res.json(result.rows);
+  } catch (error) {
+    console.error('Error fetching student interviews:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+const approveStudentInterview = async (req, res) => {
+  try {
+    const interviewId = parseInt(req.params.id, 10);
+    const { isSecondInterview = false } = req.body;
+    
+    // Get interview details
+    const interviewQuery = `
+      SELECT si.*, s.user_id, u.email, u.first_name, u.last_name 
+      FROM public.student_interviews si
+      JOIN public.students s ON si.student_id = s.id
+      JOIN public.users u ON s.user_id = u.id
+      WHERE si.id = $1
+    `;
+    
+    const interviewResult = await db.query(interviewQuery, [interviewId]);
+    
+    if (interviewResult.rows.length === 0) {
+      return res.status(404).json({ message: 'Interview not found' });
+    }
+    
+    const interview = interviewResult.rows[0];
+    
+    // Start transaction
+    await db.query('BEGIN');
+    
+    try {
+      // Update interview status
+      const updateInterviewQuery = `
+        UPDATE public.student_interviews 
+        SET status = 'approved'
+        WHERE id = $1 RETURNING *
+      `;
+      
+      await db.query(updateInterviewQuery, [interviewId]);
+      
+      if (isSecondInterview) {
+        // For second interview, update student status to active
+        const updateStudentQuery = `
+          UPDATE public.students 
+          SET second_interview_completed = true
+          WHERE id = $1
+        `;
+        
+        await db.query(updateStudentQuery, [interview.student_id]);
+        
+        // Update user sign_up_status to 'active'
+        const updateUserQuery = `
+          UPDATE public.users 
+          SET sign_up_status = 'active'
+          WHERE id = $1
+        `;
+        
+        await db.query(updateUserQuery, [interview.user_id]);
+        console.log('Student second interview completed and status updated to active');
+      } else {
+        // For first interview, activate trial period
+        const trialEndDate = new Date();
+        trialEndDate.setDate(trialEndDate.getDate() + 7); // 7-day trial
+        
+        const updateStudentQuery = `
+          UPDATE public.students 
+          SET trial_start_date = NOW(), trial_end_date = $1
+          WHERE id = $2
+        `;
+        
+        await db.query(updateStudentQuery, [trialEndDate, interview.student_id]);
+        
+        // Update user sign_up_status to 'trial'
+        const updateUserQuery = `
+          UPDATE public.users 
+          SET sign_up_status = 'trial'
+          WHERE id = $1
+        `;
+        
+        await db.query(updateUserQuery, [interview.user_id]);
+        console.log('Student trial period activated');
+      }
+      
+      await db.query('COMMIT');
+      
+      res.json({
+        message: `Student ${isSecondInterview ? 'second ' : 'first '}interview approved successfully`,
+        interview: interviewResult.rows[0]
+      });
+    } catch (error) {
+      await db.query('ROLLBACK');
+      console.error('Error approving student interview:', error);
+      res.status(500).json({ message: 'Server error' });
+    }
+  } catch (error) {
+    console.error('Error approving student interview:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+// Teacher Application Management
+const getPendingTeacherApplications = async (req, res) => {
+  try {
+    const query = `
+      SELECT t.*, u.email, u.first_name, u.last_name 
+      FROM public.teachers t
+      JOIN public.users u ON t.user_id = u.id
+      WHERE t.application_status = 'pending'
+      ORDER BY t.created_at DESC
+    `;
+    
+    const result = await db.query(query);
+    res.json(result.rows);
+  } catch (error) {
+    console.error('Error fetching teacher applications:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+const approveTeacherApplication = async (req, res) => {
+  try {
+    const teacherId = parseInt(req.params.id, 10);
+    
+    if (isNaN(teacherId)) {
+      return res.status(400).json({ message: 'Invalid teacher ID' });
+    }
+    
+    // Check if teacher exists
+    const checkQuery = 'SELECT * FROM public.teachers WHERE id = $1';
+    const checkResult = await db.query(checkQuery, [teacherId]);
+    
+    if (checkResult.rows.length === 0) {
+      return res.status(404).json({ message: 'Teacher not found' });
+    }
+    
+    // Update teacher status
+    const updateQuery = `
+      UPDATE public.teachers 
+      SET application_status = 'approved'
+      WHERE id = $1 RETURNING *
+    `;
+    
+    const result = await db.query(updateQuery, [teacherId]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Teacher not found' });
+    }
+    
+    // Get teacher details for email
+    const teacherQuery = `
+      SELECT t.*, u.email, u.first_name, u.last_name 
+      FROM public.teachers t
+      JOIN public.users u ON t.user_id = u.id
+      WHERE t.id = $1
+    `;
+    
+    const teacherResult = await db.query(teacherQuery, [teacherId]);
+    const teacher = teacherResult.rows[0];
+    
+    // TODO: Send approval email (implementation depends on your email service)
+    // await EmailService.sendTeacherApprovalEmail(teacher.email, teacher.first_name);
+    console.log(`Approval email would be sent to: ${teacher.email}`);
+    
+    res.json({
+      message: 'Teacher application approved successfully',
+      teacher: result.rows[0]
+    });
+  } catch (error) {
+    console.error('Error approving teacher application:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+const rejectTeacherApplication = async (req, res) => {
+  try {
+    const teacherId = parseInt(req.params.id, 10);
+    
+    if (isNaN(teacherId)) {
+      return res.status(400).json({ message: 'Invalid teacher ID' });
+    }
+    
+    // Check if teacher exists
+    const checkQuery = 'SELECT * FROM public.teachers WHERE id = $1';
+    const checkResult = await db.query(checkQuery, [teacherId]);
+    
+    if (checkResult.rows.length === 0) {
+      return res.status(404).json({ message: 'Teacher not found' });
+    }
+    
+    // Update teacher status
+    const updateQuery = `
+      UPDATE public.teachers 
+      SET application_status = 'rejected'
+      WHERE id = $1 RETURNING *
+    `;
+    
+    const result = await db.query(updateQuery, [teacherId]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Teacher not found' });
+    }
+    
+    // Get teacher details for email
+    const teacherQuery = `
+      SELECT t.*, u.email, u.first_name, u.last_name 
+      FROM public.teachers t
+      JOIN public.users u ON t.user_id = u.id
+      WHERE t.id = $1
+    `;
+    
+    const teacherResult = await db.query(teacherQuery, [teacherId]);
+    const teacher = teacherResult.rows[0];
+    
+    // TODO: Send rejection email (implementation depends on your email service)
+    // await EmailService.sendTeacherRejectionEmail(teacher.email, teacher.first_name);
+    console.log(`Rejection email would be sent to: ${teacher.email}`);
+    
+    res.json({
+      message: 'Teacher application rejected',
+      teacher: result.rows[0]
+    });
+  } catch (error) {
+    console.error('Error rejecting teacher application:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+// Teacher Interview Management
+const getTeacherInterviews = async (req, res) => {
+  try {
+    const query = `
+      SELECT ti.*, u.email, u.first_name, u.last_name 
+      FROM public.teacher_interviews ti
+      JOIN public.teachers t ON ti.teacher_id = t.id
+      JOIN public.users u ON t.user_id = u.id
+      WHERE ti.status = 'scheduled'
+      ORDER BY ti.start_time ASC
+    `;
+    
+    const result = await db.query(query);
+    res.json(result.rows);
+  } catch (error) {
+    console.error('Error fetching teacher interviews:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+const approveTeacherInterview = async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    // Update interview status
+    const updateQuery = `
+      UPDATE public.teacher_interviews 
+      SET status = 'approved', updated_at = NOW()
+      WHERE id = $1 RETURNING *
+    `;
+    
+    const result = await db.query(updateQuery, [id]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Interview not found' });
+    }
+    
+    // Get teacher_id from the interview
+    const teacherId = result.rows[0].teacher_id;
+    
+    // Update teacher status - set both interview_completed and interview_scheduled to true
+    await db.query(
+      'UPDATE public.teachers SET interview_completed = true, interview_scheduled = true, application_status = $1 WHERE id = $2',
+      ['approved', teacherId]
+    );
+    
+    res.json({
+      message: 'Teacher interview approved successfully',
+      interview: result.rows[0]
+    });
+  } catch (error) {
+    console.error('Error approving teacher interview:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+// Milestone Management
+const getMilestones = async (req, res) => {
+  try {
+    const query = `
+      SELECT * FROM public.milestones
+      WHERE is_active = true
+      ORDER BY order_index
+    `;
+    
+    const result = await db.query(query);
+    res.json(result.rows);
+  } catch (error) {
+    console.error('Error fetching milestones:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+const createMilestone = async (req, res) => {
+  try {
+    const { title, description, order_index } = req.body;
+    
+    // Validation
+    if (!title || !description) {
+      return res.status(400).json({ message: 'Title and description are required' });
+    }
+    
+    if (!order_index || order_index < 1) {
+      return res.status(400).json({ message: 'Valid order index is required' });
+    }
+    
+    const query = `
+      INSERT INTO public.milestones (title, description, order_index)
+      VALUES ($1, $2, $3) RETURNING *
+    `;
+    
+    const result = await db.query(query, [title, description, order_index]);
+    
+    res.status(201).json({
+      message: 'Milestone created successfully',
+      milestone: result.rows[0]
+    });
+  } catch (error) {
+    console.error('Error creating milestone:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+
+const updateMilestone = async (req, res) => {
+  try {
+    const milestoneId = parseInt(req.params.id, 10);
+    const { title, description, order_index, is_active } = req.body;
+    
+    if (isNaN(milestoneId)) {
+      return res.status(400).json({ message: 'Invalid milestone ID' });
+    }
+    
+    // Validation
+    if (!title || !description) {
+      return res.status(400).json({ message: 'Title and description are required' });
+    }
+    
+    if (!order_index || order_index < 1) {
+      return res.status(400).json({ message: 'Valid order index is required' });
+    }
+    
+    // Check if milestone exists
+    const checkQuery = 'SELECT * FROM public.milestones WHERE id = $1';
+    const checkResult = await db.query(checkQuery, [milestoneId]);
+    
+    if (checkResult.rows.length === 0) {
+      return res.status(404).json({ message: 'Milestone not found' });
+    }
+    
+    const query = `
+      UPDATE public.milestones 
+      SET title = $1, description = $2, order_index = $3, is_active = $4, updated_at = NOW()
+      WHERE id = $5 RETURNING *
+    `;
+    
+    const result = await db.query(query, [title, description, order_index, is_active, milestoneId]);
+    
+    res.json({
+      message: 'Milestone updated successfully',
+      milestone: result.rows[0]
+    });
+  } catch (error) {
+    console.error('Error updating milestone:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+const deleteMilestone = async (req, res) => {
+  try {
+    const milestoneId = parseInt(req.params.id, 10);
+    
+    if (isNaN(milestoneId)) {
+      return res.status(400).json({ message: 'Invalid milestone ID' });
+    }
+    
+    // Check if milestone exists
+    const checkQuery = 'SELECT * FROM public.milestones WHERE id = $1';
+    const checkResult = await db.query(checkQuery, [milestoneId]);
+    
+    if (checkResult.rows.length === 0) {
+      return res.status(404).json({ message: 'Milestone not found' });
+    }
+    
+    // Check if milestone is in use
+    const progressQuery = 'SELECT COUNT(*) as count FROM public.teacher_milestone_progress WHERE milestone_id = $1';
+    const progressResult = await db.query(progressQuery, [milestoneId]);
+    
+    if (parseInt(progressResult.rows[0].count) > 0) {
+      return res.status(400).json({ 
+        message: 'Cannot delete milestone that is in use. Deactivate it instead.' 
+      });
+    }
+    
+    const query = `
+      DELETE FROM public.milestones 
+      WHERE id = $1
+    `;
+    
+    const result = await db.query(query, [milestoneId]);
+    
+    res.json({
+      message: 'Milestone deleted successfully'
+    });
+  } catch (error) {
+    console.error('Error deleting milestone:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+// General Interview Rejection (for both student and teacher)
+const rejectInterview = async (req, res) => {
+  try {
+    const { interviewId } = req.params;
+    const { userType } = req.body; // 'student' or 'teacher'
+    
+    if (!userType || !['student', 'teacher'].includes(userType)) {
+      return res.status(400).json({ message: 'Valid user type (student or teacher) is required' });
+    }
+    
+    console.log('Rejecting interview:', interviewId, 'userType:', userType);
+    
+    // Determine table based on user type
+    const tableName = userType === 'student' ? 'student_interviews' : 'teacher_interviews';
+    
+    // Check if interview exists
+    const checkQuery = `SELECT * FROM public.${tableName} WHERE id = $1`;
+    const checkResult = await db.query(checkQuery, [interviewId]);
+    
+    if (checkResult.rows.length === 0) {
+      return res.status(404).json({ message: 'Interview not found' });
+    }
+    
+    // Update interview status
+    const updateQuery = `
+      UPDATE public.${tableName} 
+      SET status = 'rejected', updated_at = NOW()
+      WHERE id = $1 RETURNING *
+    `;
+    
+    const result = await db.query(updateQuery, [interviewId]);
+    
+    // If it's a teacher interview, also update teacher status
+    if (userType === 'teacher') {
+      await db.query(
+        'UPDATE public.teachers SET application_status = $1 WHERE id = $2',
+        ['rejected', result.rows[0].teacher_id]
+      );
+    }
+    
+    res.json({
+      message: `${userType.charAt(0).toUpperCase() + userType.slice(1)} interview rejected`,
+      interview: result.rows[0]
+    });
+  } catch (error) {
+    console.error('Error rejecting interview:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+const getAllTeachers = async (req, res) => {
+  try {
+    console.log('Query parameters:', req.query); // Add this for debugging
+    
+    const { page = 1, limit = 10, search = '', status = 'all' } = req.query;
+    const offset = (page - 1) * limit;
+
+    let query = `
+      SELECT t.*, u.first_name, u.last_name, u.email, u.phone_number, u.status as user_status, u.created_at
+      FROM public.teachers t
+      JOIN public.users u ON t.user_id = u.id
+      WHERE t.is_deleted = false
+    `;
+
+    const queryParams = [];
+    let paramIndex = 1;
+
+    if (search) {
+      query += ` AND (u.first_name ILIKE $${paramIndex} OR u.last_name ILIKE $${paramIndex} OR u.email ILIKE $${paramIndex} OR t.teacher_id ILIKE $${paramIndex})`;
+      queryParams.push(`%${search}%`);
+      paramIndex++;
+    }
+
+    if (status !== 'all') {
+      query += ` AND t.application_status = $${paramIndex}`;
+      queryParams.push(status);
+      paramIndex++;
+    }
+
+    query += ` ORDER BY u.created_at DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
+    queryParams.push(limit, offset);
+
+    console.log('Final query:', query); // Add this for debugging
+    console.log('Query params:', queryParams); // Add this for debugging
+
+    const result = await db.query(query, queryParams);
+
+    // Get total count for pagination
+    let countQuery = `
+      SELECT COUNT(*) as total
+      FROM public.teachers t
+      JOIN public.users u ON t.user_id = u.id
+      WHERE t.is_deleted = false
+    `;
+    const countParams = [];
+    let countIndex = 1;
+
+    if (search) {
+      countQuery += ` AND (u.first_name ILIKE $${countIndex} OR u.last_name ILIKE $${countIndex} OR u.email ILIKE $${countIndex} OR t.teacher_id ILIKE $${countIndex})`;
+      countParams.push(`%${search}%`);
+      countIndex++;
+    }
+
+    if (status !== 'all') {
+      countQuery += ` AND t.application_status = $${countIndex}`;
+      countParams.push(status);
+    }
+
+    const countResult = await db.query(countQuery, countParams);
+    const totalTeachers = parseInt(countResult.rows[0].total);
+
+    res.json({
+      teachers: result.rows,
+      pagination: {
+        total: totalTeachers,
+        page: parseInt(page),
+        limit: parseInt(limit),
+        pages: Math.ceil(totalTeachers / limit)
+      }
+    });
+  } catch (error) {
+    console.error('Error fetching all teachers:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+const getTeacherById = async (req, res) => {
+  try {
+    const teacherId = parseInt(req.params.id, 10);
+    
+    console.log('Getting teacher by ID:', teacherId); // Add this for debugging
+    
+    if (isNaN(teacherId)) {
+      return res.status(400).json({ message: 'Invalid teacher ID' });
+    }
+    
+    // Get teacher details with all information
+    const teacherQuery = `
+      SELECT t.*, u.email, u.first_name, u.last_name, u.phone_number, u.created_at as user_created_at
+      FROM public.teachers t
+      JOIN public.users u ON t.user_id = u.id
+      WHERE t.id = $1 AND t.is_deleted = false
+    `;
+    
+    const teacherResult = await db.query(teacherQuery, [teacherId]);
+    
+    if (teacherResult.rows.length === 0) {
+      return res.status(404).json({ message: 'Teacher not found' });
+    }
+    
+    const teacher = teacherResult.rows[0];
+    
+    // Get milestone progress
+    const milestoneQuery = `
+      SELECT m.*, tmp.is_completed, tmp.completed_at
+      FROM public.milestones m
+      LEFT JOIN public.teacher_milestone_progress tmp ON m.id = tmp.milestone_id AND tmp.teacher_id = $1
+      WHERE m.is_active = true
+      ORDER BY m.order_index
+    `;
+    
+    const milestoneResult = await db.query(milestoneQuery, [teacherId]);
+    teacher.milestones = milestoneResult.rows;
+    
+    // Get interview history
+    const interviewQuery = `
+      SELECT * FROM public.teacher_interviews
+      WHERE teacher_id = $1
+      ORDER BY created_at DESC
+    `;
+    
+    const interviewResult = await db.query(interviewQuery, [teacherId]);
+    teacher.interviews = interviewResult.rows;
+    
+    res.json(teacher);
+  } catch (error) {
+    console.error('Error fetching teacher details:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+const getDashboardStats = async (req, res) => {
+  try {
+    const stats = {};
+    
+    // --- User Counts ---
+    const totalStudentsQuery = 'SELECT COUNT(*) as count FROM public.students WHERE is_deleted = false';
+    const totalStudentsResult = await db.query(totalStudentsQuery);
+    stats.totalStudents = parseInt(totalStudentsResult.rows[0].count);
+
+    const totalTeachersQuery = 'SELECT COUNT(*) as count FROM public.teachers WHERE is_deleted = false';
+    const totalTeachersResult = await db.query(totalTeachersQuery);
+    stats.totalTeachers = parseInt(totalTeachersResult.rows[0].count);
+    
+    // --- Status-Specific Counts ---
+    const activeTeachersQuery = 'SELECT COUNT(*) as count FROM public.teachers WHERE application_status = $1 AND is_deleted = false';
+    const activeTeachersResult = await db.query(activeTeachersQuery, ['active']);
+    stats.activeTeachers = parseInt(activeTeachersResult.rows[0].count);
+
+    const pendingTeacherApplicationsQuery = 'SELECT COUNT(*) as count FROM public.teachers WHERE application_status = $1 AND is_deleted = false';
+    const pendingTeacherApplicationsResult = await db.query(pendingTeacherApplicationsQuery, ['pending']);
+    stats.pendingTeacherApplications = parseInt(pendingTeacherApplicationsResult.rows[0].count);
+
+    const pendingStudentInterviewsQuery = 'SELECT COUNT(*) as count FROM public.student_interviews WHERE status = $1';
+    const pendingStudentInterviewsResult = await db.query(pendingStudentInterviewsQuery, ['scheduled']);
+    stats.pendingStudentInterviews = parseInt(pendingStudentInterviewsResult.rows[0].count);
+
+     const teacherInterviewsQuery = `
+      SELECT COUNT(*) as count
+      FROM public.teacher_interviews
+      WHERE status = 'scheduled'
+    `;
+    
+    const teacherInterviewsResult = await db.query(teacherInterviewsQuery);
+    const pendingTeacherInterviews = parseInt(teacherInterviewsResult.rows[0].count);
+    
+    const pendingTeacherInterviewsQuery = 'SELECT COUNT(*) as count FROM public.teacher_interviews WHERE status = $1';
+    const pendingTeacherInterviewsResult = await db.query(pendingTeacherInterviewsQuery, ['scheduled']);
+    stats.pendingTeacherInterviews = parseInt(pendingTeacherInterviewsResult.rows[0].count);
+    
+    // --- Recent Activity (This Month) ---
+    const newStudentsThisMonthQuery = `
+      SELECT COUNT(*) as count FROM public.students s
+      JOIN public.users u ON s.user_id = u.id
+      WHERE s.is_deleted = false AND u.created_at >= date_trunc('month', CURRENT_DATE)
+    `;
+    const newStudentsResult = await db.query(newStudentsThisMonthQuery);
+    stats.newStudentsThisMonth = parseInt(newStudentsResult.rows[0].count);
+
+    const newTeachersThisMonthQuery = `
+      SELECT COUNT(*) as count FROM public.teachers t
+      JOIN public.users u ON t.user_id = u.id
+      WHERE t.is_deleted = false AND u.created_at >= date_trunc('month', CURRENT_DATE)
+    `;
+    const newTeachersResult = await db.query(newTeachersThisMonthQuery);
+    stats.newTeachersThisMonth = parseInt(newTeachersResult.rows[0].count);
+    
+    // --- Data for Charts (Status Distribution) ---
+    const studentStatusQuery = `
+      SELECT u.sign_up_status, COUNT(*) as count
+      FROM public.students s
+      JOIN public.users u ON s.user_id = u.id
+      WHERE s.is_deleted = false
+      GROUP BY u.sign_up_status
+      ORDER BY count DESC
+    `;
+    const studentStatusResult = await db.query(studentStatusQuery);
+    stats.studentStatusDistribution = studentStatusResult.rows;
+
+    const teacherStatusQuery = `
+      SELECT application_status, COUNT(*) as count
+      FROM public.teachers
+      WHERE is_deleted = false
+      GROUP BY application_status
+      ORDER BY count DESC
+    `;
+    const teacherStatusResult = await db.query(teacherStatusQuery);
+    stats.teacherStatusDistribution = teacherStatusResult.rows;
+    
+    // --- Additional Stats for a Richer Dashboard ---
+    const paidStudentsQuery = 'SELECT COUNT(*) as count FROM public.students WHERE is_paid = true AND is_deleted = false';
+    const paidStudentsResult = await db.query(paidStudentsQuery);
+    stats.paidStudents = parseInt(paidStudentsResult.rows[0].count);
+
+    const trialStudentsQuery = 'SELECT COUNT(*) as count FROM public.students WHERE trial_end_date >= NOW() AND is_deleted = false';
+    const trialStudentsResult = await db.query(trialStudentsQuery);
+    stats.trialStudents = parseInt(trialStudentsResult.rows[0].count);
+
+    res.json(stats);
+  } catch (error) {
+    console.error('Error fetching dashboard stats:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+// Get interview by ID (for detailed view)
+const getInterviewById = async (req, res) => {
+  try {
+    const { interviewId } = req.params;
+    const { userType } = req.query; // 'student' or 'teacher'
+    
+    if (!userType || !['student', 'teacher'].includes(userType)) {
+      return res.status(400).json({ message: 'Valid user type (student or teacher) is required' });
+    }
+    
+    // Determine table based on user type
+    const tableName = userType === 'student' ? 'student_interviews' : 'teacher_interviews';
+    
+    let query;
+    if (userType === 'student') {
+      query = `
+        SELECT si.*, u.email, u.first_name, u.last_name 
+        FROM public.student_interviews si
+        JOIN public.students s ON si.student_id = s.id
+        JOIN public.users u ON s.user_id = u.id
+        WHERE si.id = $1
+      `;
+    } else {
+      query = `
+        SELECT ti.*, u.email, u.first_name, u.last_name 
+        FROM public.teacher_interviews ti
+        JOIN public.teachers t ON ti.teacher_id = t.id
+        JOIN public.users u ON t.user_id = u.id
+        WHERE ti.id = $1
+      `;
+    }
+    
+    const result = await db.query(query, [interviewId]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Interview not found' });
+    }
+    
+    res.json(result.rows[0]);
+  } catch (error) {
+    console.error('Error fetching interview details:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+// Get all interviews (for admin dashboard)
+const getAllInterviews = async (req, res) => {
+  try {
+    const { userType } = req.query; // 'student', 'teacher', or 'all'
+    
+    let query;
+    if (userType === 'student') {
+      query = `
+        SELECT si.*, u.email, u.first_name, u.last_name, 'student' as user_type
+        FROM public.student_interviews si
+        JOIN public.students s ON si.student_id = s.id
+        JOIN public.users u ON s.user_id = u.id
+        ORDER BY si.created_at DESC
+      `;
+    } else if (userType === 'teacher') {
+      query = `
+        SELECT ti.*, u.email, u.first_name, u.last_name, 'teacher' as user_type
+        FROM public.teacher_interviews ti
+        JOIN public.teachers t ON ti.teacher_id = t.id
+        JOIN public.users u ON t.user_id = u.id
+        ORDER BY ti.created_at DESC
+      `;
+    } else {
+      // Get both student and teacher interviews
+      query = `
+        SELECT si.*, u.email, u.first_name, u.last_name, 'student' as user_type
+        FROM public.student_interviews si
+        JOIN public.students s ON si.student_id = s.id
+        JOIN public.users u ON s.user_id = u.id
+        
+        UNION ALL
+        
+        SELECT ti.*, u.email, u.first_name, u.last_name, 'teacher' as user_type
+        FROM public.teacher_interviews ti
+        JOIN public.teachers t ON ti.teacher_id = t.id
+        JOIN public.users u ON t.user_id = u.id
+        
+        ORDER BY created_at DESC
+      `;
+    }
+    
+    const result = await db.query(query);
+    res.json(result.rows);
+  } catch (error) {
+    console.error('Error fetching all interviews:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+// Student Management Functions
+const getAllStudents = async (req, res) => {
+  try {
+    const { page = 1, limit = 10, search = '', status = 'all' } = req.query;
+    const offset = (page - 1) * limit;
+
+    let query = `
+      SELECT s.id as student_id, s.student_id, s.is_paid, s.trial_start_date, s.trial_end_date,
+             u.id, u.first_name, u.last_name, u.email, u.phone_number, u.sign_up_status, u.status as user_status, u.created_at,
+             hs.name as high_school_name
+      FROM public.students s
+      JOIN public.users u ON s.user_id = u.id
+      LEFT JOIN public.high_schools hs ON s.high_school_id = hs.id
+      WHERE s.is_deleted = false
+    `;
+
+    const queryParams = [];
+    let paramIndex = 1;
+
+    if (search) {
+      query += ` AND (u.first_name ILIKE $${paramIndex} OR u.last_name ILIKE $${paramIndex} OR u.email ILIKE $${paramIndex} OR s.student_id ILIKE $${paramIndex})`;
+      queryParams.push(`%${search}%`);
+      paramIndex++;
+    }
+
+    if (status !== 'all') {
+      query += ` AND u.sign_up_status = $${paramIndex}`;
+      queryParams.push(status);
+      paramIndex++;
+    }
+
+    query += ` ORDER BY u.created_at DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
+    queryParams.push(limit, offset);
+
+    const result = await db.query(query, queryParams);
+
+    // Get total count for pagination
+    let countQuery = `
+      SELECT COUNT(*) as total
+      FROM public.students s
+      JOIN public.users u ON s.user_id = u.id
+      WHERE s.is_deleted = false
+    `;
+    const countParams = [];
+    let countIndex = 1;
+
+    if (search) {
+      countQuery += ` AND (u.first_name ILIKE $${countIndex} OR u.last_name ILIKE $${countIndex} OR u.email ILIKE $${countIndex} OR s.student_id ILIKE $${countIndex})`;
+      countParams.push(`%${search}%`);
+      countIndex++;
+    }
+
+    if (status !== 'all') {
+      countQuery += ` AND u.sign_up_status = $${countIndex}`;
+      countParams.push(status);
+    }
+
+    const countResult = await db.query(countQuery, countParams);
+    const totalStudents = parseInt(countResult.rows[0].total);
+
+    res.json({
+      students: result.rows,
+      pagination: {
+        total: totalStudents,
+        page: parseInt(page),
+        limit: parseInt(limit),
+        pages: Math.ceil(totalStudents / limit)
+      }
+    });
+  } catch (error) {
+    console.error('Error fetching all students:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+const getStudentById = async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    // Get basic student and user info
+    const studentQuery = `
+      SELECT s.*, u.first_name, u.last_name, u.email, u.phone_number, u.sign_up_status, u.status as user_status, u.created_at,
+             hs.name as high_school_name
+      FROM public.students s
+      JOIN public.users u ON s.user_id = u.id
+      LEFT JOIN public.high_schools hs ON s.high_school_id = hs.id
+      WHERE s.id = $1 AND s.is_deleted = false
+    `;
+    
+    const studentResult = await db.query(studentQuery, [id]);
+    
+    if (studentResult.rows.length === 0) {
+      return res.status(404).json({ message: 'Student not found' });
+    }
+    
+    const student = studentResult.rows[0];
+    
+    // ... rest of the function remains the same
+    
+    res.json(student);
+  } catch (error) {
+    console.error('Error fetching student details:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+const updateStudentStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { sign_up_status, is_paid, trial_start_date, trial_end_date } = req.body;
+    
+    // Get the user_id associated with this student
+    const getStudentQuery = 'SELECT user_id FROM public.students WHERE id = $1';
+    const studentResult = await db.query(getStudentQuery, [id]);
+    
+    if (studentResult.rows.length === 0) {
+      return res.status(404).json({ message: 'Student not found' });
+    }
+    
+    const userId = studentResult.rows[0].user_id;
+    
+    // Update the students table
+    const updateStudentQuery = `
+      UPDATE public.students 
+      SET is_paid = $1, trial_start_date = $2, trial_end_date = $3, updated_at = NOW()
+      WHERE id = $4 RETURNING *
+    `;
+    
+    const studentValues = [is_paid, trial_start_date, trial_end_date, id];
+    await db.query(updateStudentQuery, studentValues);
+    
+    // Update the users table for the sign_up_status
+    const updateUserQuery = `
+      UPDATE public.users 
+      SET sign_up_status = $1
+      WHERE id = $2 RETURNING *
+    `;
+    
+    const userValues = [sign_up_status, userId];
+    await db.query(updateUserQuery, userValues);
+    
+    res.json({
+      message: 'Student status updated successfully',
+    });
+  } catch (error) {
+    console.error('Error updating student status:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+const deleteStudent = async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    // Soft delete the student
+    const updateStudentQuery = `
+      UPDATE public.students SET is_deleted = true WHERE id = $1
+    `;
+    await db.query(updateStudentQuery, [id]);
+    
+    // Soft delete the associated user
+    const getStudentQuery = 'SELECT user_id FROM public.students WHERE id = $1';
+    const studentResult = await db.query(getStudentQuery, [id]);
+    
+    if (studentResult.rows.length > 0) {
+      const userId = studentResult.rows[0].user_id;
+      const updateUserQuery = `
+        UPDATE public.users SET is_deleted = true WHERE id = $1
+      `;
+      await db.query(updateUserQuery, [userId]);
+    }
+    
+    res.json({ message: 'Student deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting student:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+const updateTeacherDetails = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { department, specialization, qualification, experience_years, application_status } = req.body;
+    
+    const updateQuery = `
+      UPDATE public.teachers 
+      SET department = $1, specialization = $2, qualification = $3, experience_years = $4, application_status = $5, updated_at = NOW()
+      WHERE id = $6 RETURNING *
+    `;
+    
+    const values = [department, specialization, qualification, experience_years, application_status, id];
+    const result = await db.query(updateQuery, values);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Teacher not found' });
+    }
+    
+    res.json({
+      message: 'Teacher details updated successfully',
+      teacher: result.rows[0]
+    });
+  } catch (error) {
+    console.error('Error updating teacher details:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+// NEW: Approve student final (after profile completion)
+const approveStudentFinal = async (req, res) => {
+  try {
+    const studentId = parseInt(req.params.id, 10);
+    
+    if (isNaN(studentId)) {
+      return res.status(400).json({ message: 'Invalid student ID' });
+    }
+    
+    // Get student's user_id
+    const studentQuery = 'SELECT user_id FROM public.students WHERE id = $1';
+    const studentResult = await db.query(studentQuery, [studentId]);
+    
+    if (studentResult.rows.length === 0) {
+      return res.status(404).json({ message: 'Student not found' });
+    }
+    
+    const userId = studentResult.rows[0].user_id;
+    
+    // Update user status to active
+    const updateQuery = `
+      UPDATE public.users 
+      SET sign_up_status = 'active'
+      WHERE id = $1
+    `;
+    
+    await db.query(updateQuery, [userId]);
+    
+    // Update student to paid
+    await db.query(
+      'UPDATE public.students SET is_paid = true WHERE id = $1',
+      [studentId]
+    );
+    
+    res.json({
+      message: 'Student approved successfully'
+    });
+  } catch (error) {
+    console.error('Error approving student:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+// Export all functions
+module.exports = {
+  // Student Interview Management
+  getPendingStudentInterviews,
+  approveStudentInterview,
+  
+  // Teacher Application Management
+  getPendingTeacherApplications,
+  approveTeacherApplication,
+  rejectTeacherApplication,
+  getAllTeachers,
+  getTeacherById,
+  updateTeacherDetails,
+  
+  // Teacher Interview Management
+  getTeacherInterviews,
+  approveTeacherInterview,
+  
+  // Milestone Management
+  getMilestones,
+  createMilestone,
+  updateMilestone,
+  deleteMilestone,
+  
+  // General Interview Management
+  rejectInterview,
+  getInterviewById,
+  getAllInterviews,
+  
+  // Dashboard
+  getDashboardStats,
+
+  // Student Management
+  getAllStudents,
+  getStudentById,
+  updateStudentStatus,
+  deleteStudent,
+  
+  // Final Approval
+  approveStudentFinal
+};

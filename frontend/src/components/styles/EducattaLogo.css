@@ -1,0 +1,49 @@
+.educatta-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.educatta-logo svg {
+  height: auto;
+  width: auto;
+}
+
+/* Size variations */
+.logo-small svg {
+  height: 30px;
+  width: auto;
+}
+
+.logo-medium svg {
+  height: 50px;
+  width: auto;
+}
+
+.logo-large svg {
+  height: 70px;
+  width: auto;
+}
+
+.educatta-logo:hover {
+  transform: scale(1.05);
+}
+
+.educatta-logo:hover svg {
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.1));
+}
+
+/* For mobile responsiveness */
+@media (max-width: 480px) {
+  .logo-small svg {
+    height: 25px;
+  }
+  
+  .logo-medium svg {
+    height: 40px;
+  }
+  
+  .logo-large svg {
+    height: 50px;
+  }
+}

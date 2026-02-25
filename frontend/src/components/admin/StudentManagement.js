@@ -1,0 +1,702 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import api from '../../services/api';
+import '../styles/StudentManagement.css';
+
+const StudentManagement = () => {
+  // State for student data and UI
+  const [students, setStudents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [actionLoading, setActionLoading] = useState({});
+  
+  // State for modals
+  const [selectedStudent, setSelectedStudent] = useState(null);
+  const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [showStatusModal, setShowStatusModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  
+  // State for pagination and filtering
+  const [pagination, setPagination] = useState({ page: 1, limit: 10, pages: 0, total: 0 });
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+
+  // Fetch students from API
+  const fetchStudents = useCallback(async () => {
+    try {
+      setLoading(true);
+      const params = {
+        page: pagination.page,
+        limit: pagination.limit,
+        search: searchTerm,
+        status: statusFilter
+      };
+      
+      const response = await api.get('/admin/students', { params });
+      setStudents(response.data.students);
+      setPagination(response.data.pagination);
+    } catch (error) {
+      console.error('Error fetching students:', error);
+      setError('Failed to load students');
+    } finally {
+      setLoading(false);
+    }
+  }, [pagination.page, pagination.limit, searchTerm, statusFilter]);
+
+  // Effect to fetch students whenever dependencies change
+  useEffect(() => {
+    fetchStudents();
+  }, [fetchStudents]);
+
+  // Event Handlers
+  const handleSearch = (e) => {
+    setSearchTerm(e.target.value);
+    setPagination(prev => ({ ...prev, page: 1 })); // Reset to first page on search
+  };
+
+  const handleFilterChange = (e) => {
+    setStatusFilter(e.target.value);
+    setPagination(prev => ({ ...prev, page: 1 })); // Reset to first page on filter
+  };
+
+  const handlePageChange = (newPage) => {
+    setPagination(prev => ({ ...prev, page: newPage }));
+  };
+
+  const handleViewDetails = async (studentId) => {
+    console.log('Frontend: Attempting to view details for student ID:', studentId);
+    
+    // Add a check to ensure we have a valid ID
+    if (!studentId) {
+      console.error('Error: No student ID provided to handleViewDetails');
+      alert('Error: Invalid student ID.');
+      return;
+    }
+
+    try {
+      const response = await api.get(`/admin/students/${studentId}`);
+      console.log('API Response for student details:', response.data); // Log the successful response
+      setSelectedStudent(response.data);
+      setShowDetailsModal(true);
+    } catch (error) {
+      // This is the important part for debugging
+      console.error('Error fetching student details:', error);
+      
+      // Check if the error has a response from the server
+      if (error.response) {
+        console.error('Error Response Data:', error.response.data);
+        console.error('Error Response Status:', error.response.status);
+        console.error('Error Response Headers:', error.response.headers);
+        
+        // Show a more specific error message to the user
+        const errorMessage = error.response.data?.message || `Server error with status ${error.response.status}`;
+        alert(`Failed to load student details: ${errorMessage}`);
+      } else if (error.request) {
+        // The request was made but no response was received
+        console.error('Error Request:', error.request);
+        alert('Failed to load student details: No response from server. Please check your network connection.');
+      } else {
+        // Something happened in setting up the request that triggered an Error
+        console.error('Error Message:', error.message);
+        alert(`Failed to load student details: ${error.message}`);
+      }
+    }
+  };
+
+  const handleUpdateStatus = () => {
+    setShowStatusModal(true);
+  };
+
+  const handleStatusUpdate = async () => {
+    try {
+      setActionLoading(prev => ({ ...prev, status: true }));
+      await api.put(`/admin/students/${selectedStudent.id}/status`, {
+        sign_up_status: selectedStudent.sign_up_status,
+        is_paid: selectedStudent.is_paid,
+        trial_start_date: selectedStudent.trial_start_date,
+        trial_end_date: selectedStudent.trial_end_date
+      });
+      
+      setShowStatusModal(false);
+      fetchStudents(); // Refresh list
+      alert('Student status updated successfully');
+    } catch (error) {
+      console.error('Error updating student status:', error);
+      alert('Failed to update student status');
+    } finally {
+      setActionLoading(prev => ({ ...prev, status: false }));
+    }
+  };
+
+  const handleDeleteStudent = async () => {
+    try {
+      setActionLoading(prev => ({ ...prev, delete: true }));
+      await api.delete(`/admin/students/${selectedStudent.id}`);
+      
+      setShowDeleteModal(false);
+      setSelectedStudent(null);
+      fetchStudents(); // Refresh list
+      alert('Student deleted successfully');
+    } catch (error) {
+      console.error('Error deleting student:', error);
+      alert('Failed to delete student');
+    } finally {
+      setActionLoading(prev => ({ ...prev, delete: false }));
+    }
+  };
+
+  const openDeleteModal = (student) => {
+    setSelectedStudent(student);
+    setShowDeleteModal(true);
+  };
+
+  // Helper function to format dates
+  const formatDate = (dateString) => {
+    if (!dateString) return 'N/A';
+    return new Date(dateString).toLocaleDateString();
+  };
+
+  // Render student details modal content
+  const renderPersonalInfo = () => {
+    if (!selectedStudent) return null;
+
+    const {
+      first_name,
+      last_name,
+      email,
+      phone_number,
+      student_id,
+      high_school_name,
+      sign_up_status,
+      is_paid,
+      created_at
+    } = selectedStudent;
+
+    return (
+      <div className="info-grid">
+        <div className="info-item">
+          <div className="info-icon">
+            <i className="material-icons">person</i>
+          </div>
+          <div className="info-details">
+            <div className="info-label">Full Name</div>
+            <div className="info-value">{first_name} {last_name}</div>
+          </div>
+        </div>
+        <div className="info-item">
+          <div className="info-icon">
+            <i className="material-icons">email</i>
+          </div>
+          <div className="info-details">
+            <div className="info-label">Email</div>
+            <div className="info-value">{email}</div>
+          </div>
+        </div>
+        <div className="info-item">
+          <div className="info-icon">
+            <i className="material-icons">phone</i>
+          </div>
+          <div className="info-details">
+            <div className="info-label">Phone</div>
+            <div className="info-value">{phone_number || 'N/A'}</div>
+          </div>
+        </div>
+        <div className="info-item">
+          <div className="info-icon">
+            <i className="material-icons">badge</i>
+          </div>
+          <div className="info-details">
+            <div className="info-label">Student ID</div>
+            <div className="info-value">{student_id}</div>
+          </div>
+        </div>
+        <div className="info-item">
+          <div className="info-icon">
+            <i className="material-icons">school</i>
+          </div>
+          <div className="info-details">
+            <div className="info-label">High School</div>
+            <div className="info-value">{high_school_name || 'N/A'}</div>
+          </div>
+        </div>
+        <div className="info-item">
+          <div className="info-icon">
+            <i className="material-icons">verified</i>
+          </div>
+          <div className="info-details">
+            <div className="info-label">Status</div>
+            <div className="info-value">
+              <span className={`status-badge ${sign_up_status}`}>
+                {sign_up_status}
+              </span>
+            </div>
+          </div>
+        </div>
+        <div className="info-item">
+          <div className="info-icon">
+            <i className="material-icons">payments</i>
+          </div>
+          <div className="info-details">
+            <div className="info-label">Payment Status</div>
+            <div className="info-value">
+              <span className={`payment-badge ${is_paid ? 'paid' : 'unpaid'}`}>
+                {is_paid ? 'Paid' : 'Unpaid'}
+              </span>
+            </div>
+          </div>
+        </div>
+        <div className="info-item">
+          <div className="info-icon">
+            <i className="material-icons">event</i>
+          </div>
+          <div className="info-details">
+            <div className="info-label">Join Date</div>
+            <div className="info-value">{formatDate(created_at)}</div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderParentInfo = () => {
+    if (!selectedStudent || !selectedStudent.parent_details) return null;
+
+    const {
+      full_name,
+      phone_number,
+      email_address
+    } = selectedStudent.parent_details;
+
+    return (
+      <div className="info-grid">
+        <div className="info-item">
+          <div className="info-icon">
+            <i className="material-icons">family_restroom</i>
+          </div>
+          <div className="info-details">
+            <div className="info-label">Parent/Guardian Name</div>
+            <div className="info-value">{full_name || 'N/A'}</div>
+          </div>
+        </div>
+        <div className="info-item">
+          <div className="info-icon">
+            <i className="material-icons">phone</i>
+          </div>
+          <div className="info-details">
+            <div className="info-label">Parent Phone</div>
+            <div className="info-value">{phone_number || 'N/A'}</div>
+          </div>
+        </div>
+        <div className="info-item">
+          <div className="info-icon">
+            <i className="material-icons">email</i>
+          </div>
+          <div className="info-details">
+            <div className="info-label">Parent Email</div>
+            <div className="info-value">{email_address || 'N/A'}</div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderSubjects = () => {
+    if (!selectedStudent) return null;
+
+    return (
+      <div className="subjects-container">
+        {selectedStudent.subjects && selectedStudent.subjects.length > 0 ? (
+          <div className="subject-list">
+            {selectedStudent.subjects.map((subject, index) => (
+              <div key={index} className="subject-chip">
+                {subject}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="empty-state">
+            <i className="material-icons">menu_book</i>
+            <p>No subjects listed</p>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderInterviews = () => {
+    if (!selectedStudent) return null;
+
+    return (
+      <div className="interviews-container">
+        {selectedStudent.interviews && selectedStudent.interviews.length > 0 ? (
+          <div className="interview-list">
+            {selectedStudent.interviews.map((interview, index) => (
+              <div key={index} className="interview-card">
+                <div className="interview-date">
+                  <i className="material-icons">event</i>
+                  {formatDate(interview.start_time)}
+                </div>
+                <div className="interview-status">
+                  <span className={`status-badge ${interview.status}`}>
+                    {interview.status}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="empty-state">
+            <i className="material-icons">calendar_today</i>
+            <p>No interviews scheduled</p>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderEnrollments = () => {
+    if (!selectedStudent) return null;
+
+    return (
+      <div className="enrollments-container">
+        {selectedStudent.enrollments && selectedStudent.enrollments.length > 0 ? (
+          <div className="enrollment-list">
+            {selectedStudent.enrollments.map((enrollment, index) => (
+              <div key={index} className="enrollment-card">
+                <div className="enrollment-title">
+                  <i className="material-icons">school</i>
+                  {enrollment.course_title}
+                </div>
+                <div className="enrollment-code">
+                  {enrollment.course_code}
+                </div>
+                <div className="enrollment-grade">
+                  Grade: {enrollment.grade || 'N/A'}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="empty-state">
+            <i className="material-icons">class</i>
+            <p>No course enrollments</p>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // Loading and Error States
+  if (loading) return <div className="loading">Loading students...</div>;
+
+  if (error) {
+    return (
+      <div className="error-container">
+        <h1>Error</h1>
+        <p>{error}</p>
+        <button onClick={fetchStudents}>Try Again</button>
+      </div>
+    );
+  }
+
+  // Main JSX
+  return (
+    <div className="student-management">
+      <h2>Student Management</h2>
+      
+      {/* Search and Filter Bar */}
+      <div className="filter-bar">
+        <div className="search-box">
+          <i className="material-icons">search</i>
+          <input
+            type="text"
+            placeholder="Search by name, email, or student ID..."
+            value={searchTerm}
+            onChange={handleSearch}
+          />
+        </div>
+        
+        <div className="filter-group">
+          <i className="material-icons">filter_list</i>
+          <select
+            value={statusFilter}
+            onChange={handleFilterChange}
+          >
+            <option value="all">All Status</option>
+            <option value="pending">Pending</option>
+            <option value="interview_scheduled">Interview Scheduled</option>
+            <option value="interview_completed">Interview Completed</option>
+            <option value="trial">Trial</option>
+            <option value="paid">Paid</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+        </div>
+      </div>
+      
+      {/* Student List Table */}
+      <div className="student-list">
+        {students.length === 0 ? (
+          <div className="empty-state">
+            <i className="material-icons">person_search</i>
+            <p>No students found</p>
+          </div>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Student ID</th>
+                <th>High School</th>
+                <th>Status</th>
+                <th>Join Date</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {students.map((student) => (
+                <tr key={student.id}>
+                  <td>{student.id}</td>
+                  <td>{student.first_name} {student.last_name}</td>
+                  <td>{student.email}</td>
+                  <td>{student.student_id}</td>
+                  <td>{student.high_school_name || 'N/A'}</td>
+                  <td>
+                    <span className={`status-badge ${student.sign_up_status}`}>
+                      {student.sign_up_status}
+                    </span>
+                  </td>
+                  <td>{formatDate(student.created_at)}</td>
+                  <td className="actions">
+                    <button 
+                      onClick={() => handleViewDetails(student.id)}
+                      className="view-btn"
+                    >
+                      <i className="material-icons">visibility</i>
+                    </button>
+                    <button 
+                      onClick={() => openDeleteModal(student)}
+                      className="delete-btn"
+                    >
+                      <i className="material-icons">delete</i>
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+      
+      {/* Pagination */}
+      {pagination.pages > 1 && (
+        <div className="pagination">
+          <button 
+            onClick={() => handlePageChange(pagination.page - 1)} 
+            disabled={pagination.page === 1}
+            className="pagination-btn"
+          >
+            <i className="material-icons">chevron_left</i>
+          </button>
+          
+          <div className="pagination-info">
+            <span>Page {pagination.page} of {pagination.pages}</span>
+            <span>{pagination.total} total</span>
+          </div>
+          
+          <button 
+            onClick={() => handlePageChange(pagination.page + 1)} 
+            disabled={pagination.page === pagination.pages}
+            className="pagination-btn"
+          >
+            <i className="material-icons">chevron_right</i>
+          </button>
+        </div>
+      )}
+
+      {/* Student Details Modal */}
+      {showDetailsModal && selectedStudent && (
+        <div className="modal-overlay">
+          <div className="modal-content student-details-modal">
+            <div className="modal-header">
+              <h3>Student Details</h3>
+              <button className="modal-close" onClick={() => setShowDetailsModal(false)}>
+                <i className="material-icons">close</i>
+              </button>
+            </div>
+            
+            <div className="modal-body">
+              <div className="student-header">
+                <div className="student-avatar">
+                  <div className="avatar-circle">
+                    {selectedStudent.first_name ? selectedStudent.first_name.charAt(0).toUpperCase() : ''}
+                    {selectedStudent.last_name ? selectedStudent.last_name.charAt(0).toUpperCase() : ''}
+                  </div>
+                </div>
+                <div className="student-info">
+                  <h3>{selectedStudent.first_name} {selectedStudent.last_name}</h3>
+                  <div className="student-meta">
+                    <span className={`status-badge ${selectedStudent.sign_up_status}`}>
+                      {selectedStudent.sign_up_status}
+                    </span>
+                    <span className={`payment-badge ${selectedStudent.is_paid ? 'paid' : 'unpaid'}`}>
+                      {selectedStudent.is_paid ? 'Paid' : 'Unpaid'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="student-tabs">
+                <button 
+                  className={`tab-button active`}
+                >
+                  Personal
+                </button>
+                <button 
+                  className={`tab-button`}
+                >
+                  Parent
+                </button>
+                <button 
+                  className={`tab-button`}
+                >
+                  Subjects
+                </button>
+                <button 
+                  className={`tab-button`}
+                >
+                  Interviews
+                </button>
+                <button 
+                  className={`tab-button`}
+                >
+                  Enrollments
+                </button>
+              </div>
+
+              <div className="tab-content">
+                {renderPersonalInfo()}
+              </div>
+            </div>
+            
+            <div className="modal-footer">
+              <button className="btn btn-secondary" onClick={() => setShowDetailsModal(false)}>Close</button>
+              <button className="btn btn-primary" onClick={handleUpdateStatus}>Update Status</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Update Status Modal */}
+      {showStatusModal && selectedStudent && (
+        <div className="modal-overlay">
+          <div className="modal-content">
+            <div className="modal-header">
+              <h3>Update Student Status</h3>
+              <button className="modal-close" onClick={() => setShowStatusModal(false)}>
+                <i className="material-icons">close</i>
+              </button>
+            </div>
+            
+            <div className="modal-body">
+              <div className="form-group">
+                <label htmlFor="sign_up_status">Sign-up Status</label>
+                <select
+                  id="sign_up_status"
+                  value={selectedStudent.sign_up_status}
+                  onChange={(e) => setSelectedStudent({...selectedStudent, sign_up_status: e.target.value})}
+                >
+                  <option value="pending">Pending</option>
+                  <option value="interview_scheduled">Interview Scheduled</option>
+                  <option value="interview_completed">Interview Completed</option>
+                  <option value="trial">Trial</option>
+                  <option value="paid">Paid</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </div>
+              
+              <div className="form-group">
+                <label className="checkbox-label">
+                  <input
+                    type="checkbox"
+                    checked={selectedStudent.is_paid}
+                    onChange={(e) => setSelectedStudent({...selectedStudent, is_paid: e.target.checked})}
+                  />
+                  <span>Paid</span>
+                </label>
+              </div>
+              
+              <div className="form-group">
+                <label htmlFor="trial_start_date">Trial Start Date</label>
+                <input
+                  type="date"
+                  id="trial_start_date"
+                  value={selectedStudent.trial_start_date ? new Date(selectedStudent.trial_start_date).toISOString().split('T')[0] : ''}
+                  onChange={(e) => setSelectedStudent({...selectedStudent, trial_start_date: e.target.value})}
+                />
+              </div>
+              
+              <div className="form-group">
+                <label htmlFor="trial_end_date">Trial End Date</label>
+                <input
+                  type="date"
+                  id="trial_end_date"
+                  value={selectedStudent.trial_end_date ? new Date(selectedStudent.trial_end_date).toISOString().split('T')[0] : ''}
+                  onChange={(e) => setSelectedStudent({...selectedStudent, trial_end_date: e.target.value})}
+                />
+              </div>
+            </div>
+            
+            <div className="modal-footer">
+              <button className="btn btn-secondary" onClick={() => setShowStatusModal(false)}>Cancel</button>
+              <button 
+                className="btn btn-primary" 
+                onClick={handleStatusUpdate}
+                disabled={actionLoading.status}
+              >
+                {actionLoading.status ? 'Updating...' : 'Update'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteModal && selectedStudent && (
+        <div className="modal-overlay">
+          <div className="modal-content">
+            <div className="modal-header">
+              <h3>Confirm Delete</h3>
+              <button className="modal-close" onClick={() => setShowDeleteModal(false)}>
+                <i className="material-icons">close</i>
+              </button>
+            </div>
+            
+            <div className="modal-body">
+              <div className="delete-confirmation">
+                <i className="material-icons">warning</i>
+                <p>Are you sure you want to delete {selectedStudent.first_name} {selectedStudent.last_name}?</p>
+                <p>This action cannot be undone.</p>
+              </div>
+            </div>
+            
+            <div className="modal-footer">
+              <button className="btn btn-secondary" onClick={() => setShowDeleteModal(false)}>Cancel</button>
+              <button 
+                className="btn btn-danger" 
+                onClick={handleDeleteStudent}
+                disabled={actionLoading.delete}
+              >
+                {actionLoading.delete ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default StudentManagement;

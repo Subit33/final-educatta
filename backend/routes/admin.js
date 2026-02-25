@@ -1,0 +1,212 @@
+const express = require('express');
+const router = express.Router();
+const authenticate = require('../middleware/auth');
+const checkRole = require('../middleware/roleCheck');
+
+const multer = require('multer');
+const upload = multer({ 
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB limit
+  },
+  fileFilter: (req, file, cb) => {
+    // Accept only PDF files
+    if (file.mimetype === 'application/pdf') {
+      cb(null, true);
+    } else {
+      cb(new Error('Only PDF files are allowed'), false);
+    }
+  }
+});
+
+// Import all controller functions
+const {
+  // Student Interview Management
+  getPendingStudentInterviews,
+  approveStudentInterview,
+  
+  // Teacher Application Management
+  getPendingTeacherApplications,
+  approveTeacherApplication,
+  rejectTeacherApplication,
+  getAllTeachers,
+  getTeacherById,
+  updateTeacherDetails,
+  
+  // Teacher Interview Management
+  getTeacherInterviews,
+  approveTeacherInterview,
+  
+  // Milestone Management
+  getMilestones,
+  createMilestone,
+  updateMilestone,
+  deleteMilestone,
+  
+  // General Interview Management
+  rejectInterview,
+  getInterviewById,
+  getAllInterviews,
+  
+  // Dashboard
+  getDashboardStats,
+  
+  // Student Management
+  getAllStudents,
+  getStudentById,
+  updateStudentStatus,
+  deleteStudent,
+  approveStudentFinal,
+} = require('../controllers/adminController');
+
+const {
+  getAllCourses,
+  getCourseById,
+  createCourse,
+  updateCourse,
+  deleteCourse
+} = require('../controllers/courseController');
+
+const {
+  getAllClasses,
+  getClassById,
+  createClass,
+  updateClass,
+  deleteClass,
+  getTeachers,
+  getRooms,
+  getCourses: getCoursesForClasses
+} = require('../controllers/classController');
+
+const {
+  getSettings,
+  updateSettings,
+  getUserPreferences,
+  updateUserPreferences
+} = require('../controllers/settingsController');
+
+const {
+  getEnrollmentStats,
+  getRevenueStats,
+  getTeacherPerformance,
+  getCoursePopularity,
+  getStudentProgress,
+  getFinancialSummary
+} = require('../controllers/reportsController');
+
+// Import weekly syllabus controller functions with a different name for getCourses
+const {
+  getAllWeeklySyllabus,
+  getWeeklySyllabusById,
+  createWeeklySyllabus,
+  updateWeeklySyllabus,
+  deleteWeeklySyllabus,
+  uploadStudentBooklet,
+  uploadTeacherLessonPlan,
+  getCourses: getCoursesForWeeklySyllabus,
+  generateWeeklySyllabus,
+  batchUpdateWeeklySyllabus
+} = require('../controllers/weeklySyllabusController');
+
+// --- Student Interview Routes ---
+router.get('/interviews/students', authenticate, checkRole('admin'), getPendingStudentInterviews);
+router.put('/interviews/students/:id/approve', authenticate, checkRole('admin'), approveStudentInterview);
+router.put('/interviews/:id/reject', authenticate, checkRole('admin'), rejectInterview);
+
+// --- Teacher Application Routes ---
+router.get('/teachers/pending', authenticate, checkRole('admin'), getPendingTeacherApplications);
+router.get('/teachers/all', authenticate, checkRole('admin'), getAllTeachers);
+router.get('/teachers/:id', authenticate, checkRole('admin'), getTeacherById); 
+router.put('/teachers/:id/approve', authenticate, checkRole('admin'), approveTeacherApplication);
+router.put('/teachers/:id/reject', authenticate, checkRole('admin'), rejectTeacherApplication);
+router.put('/teachers/:id/details', authenticate, checkRole('admin'), updateTeacherDetails);
+
+// --- Teacher Interview Routes ---
+router.get('/interviews/teachers', authenticate, checkRole('admin'), getTeacherInterviews);
+router.put('/interviews/teachers/:id/approve', authenticate, checkRole('admin'), approveTeacherInterview);
+
+// --- Milestone Management Routes ---
+router.get('/milestones', authenticate, checkRole('admin'), getMilestones);
+router.post('/milestones', authenticate, checkRole('admin'), createMilestone);
+router.put('/milestones/:id', authenticate, checkRole('admin'), updateMilestone);
+router.delete('/milestones/:id', authenticate, checkRole('admin'), deleteMilestone);
+
+// --- Student Management Routes ---
+router.get('/students', authenticate, checkRole('admin'), getAllStudents);
+router.get('/students/:id', authenticate, checkRole('admin'), getStudentById);
+router.put('/students/:id/status', authenticate, checkRole('admin'), updateStudentStatus);
+router.delete('/students/:id', authenticate, checkRole('admin'), deleteStudent);
+router.put('/students/:id/approve-final', authenticate, checkRole('admin'), approveStudentFinal);
+
+// --- Dashboard Routes ---
+router.get('/dashboard/stats', authenticate, checkRole('admin'), getDashboardStats);
+
+// --- Course Routes ---
+router.get('/courses', authenticate, checkRole('admin'), getAllCourses);
+router.get('/courses/:id', authenticate, checkRole('admin'), getCourseById);
+router.post('/courses', authenticate, checkRole('admin'), createCourse);
+router.put('/courses/:id', authenticate, checkRole('admin'), updateCourse);
+router.delete('/courses/:id', authenticate, checkRole('admin'), deleteCourse);
+
+// --- Class Routes ---
+router.get('/classes', authenticate, checkRole('admin'), getAllClasses);
+router.get('/classes/:id', authenticate, checkRole('admin'), getClassById);
+router.post('/classes', authenticate, checkRole('admin'), createClass);
+router.put('/classes/:id', authenticate, checkRole('admin'), updateClass);
+router.delete('/classes/:id', authenticate, checkRole('admin'), deleteClass);
+
+// --- Reference Data Routes for Classes ---
+router.get('/classes/reference/teachers', authenticate, checkRole('admin'), getTeachers);
+router.get('/classes/reference/rooms', authenticate, checkRole('admin'), getRooms);
+router.get('/classes/reference/courses', authenticate, checkRole('admin'), getCoursesForClasses);
+
+// --- Settings Routes ---
+router.get('/settings', authenticate, checkRole('admin'), getSettings);
+router.put('/settings', authenticate, checkRole('admin'), updateSettings);
+router.get('/settings/preferences', authenticate, getUserPreferences);
+router.put('/settings/preferences', authenticate, updateUserPreferences);
+
+// --- Reports Routes ---
+router.get('/reports/enrollment-stats', authenticate, checkRole('admin'), getEnrollmentStats);
+router.get('/reports/revenue-stats', authenticate, checkRole('admin'), getRevenueStats);
+router.get('/reports/teacher-performance', authenticate, checkRole('admin'), getTeacherPerformance);
+router.get('/reports/course-popularity', authenticate, checkRole('admin'), getCoursePopularity);
+router.get('/reports/student-progress', authenticate, checkRole('admin'), getStudentProgress);
+router.get('/reports/financial-summary', authenticate, checkRole('admin'), getFinancialSummary);
+
+// --- Weekly Syllabus Routes ---
+router.get('/weekly-syllabus', authenticate, checkRole('admin'), getAllWeeklySyllabus);
+router.get('/weekly-syllabus/:id', authenticate, checkRole('admin'), getWeeklySyllabusById);
+router.post('/weekly-syllabus', authenticate, checkRole('admin'), createWeeklySyllabus);
+router.put('/weekly-syllabus/:id', authenticate, checkRole('admin'), updateWeeklySyllabus);
+router.delete('/weekly-syllabus/:id', authenticate, checkRole('admin'), deleteWeeklySyllabus);
+router.post('/weekly-syllabus/generate', authenticate, checkRole('admin'), generateWeeklySyllabus);
+router.post('/weekly-syllabus/batch-update', authenticate, checkRole('admin'), batchUpdateWeeklySyllabus);
+router.post('/weekly-syllabus/:id/student-booklet', authenticate, checkRole('admin'), upload.single('file'), uploadStudentBooklet);
+router.post('/weekly-syllabus/:id/teacher-lesson-plan', authenticate, checkRole('admin'), upload.single('file'), uploadTeacherLessonPlan);
+router.get('/weekly-syllabus/reference/courses', authenticate, checkRole('admin'), getCoursesForWeeklySyllabus);
+
+// --- Debug/Test Routes (Optional) ---
+router.get('/debug/interviews', authenticate, checkRole('admin'), async (req, res) => {
+  try {
+    const db = require('../config/db');
+    const query = `
+      SELECT si.*, u.email, u.first_name, u.last_name 
+      FROM public.student_interviews si
+      JOIN public.students s ON si.student_id = s.id
+      JOIN public.users u ON s.user_id = u.id
+    `;
+    
+    const result = await db.query(query);
+    res.json(result.rows);
+  } catch (error) {
+    console.error('Debug error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+router.get('/test', (req, res) => {
+  res.json({ message: 'Admin routes working' });
+});
+
+module.exports = router;

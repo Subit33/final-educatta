@@ -1,0 +1,556 @@
+import React, { useEffect, useState } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import Sidebar from './components/layout/Sidebar';
+import LoadingSpinner from './components/common/LoadingSpinner';
+// import api from './services/api';
+
+// Auth Components
+import Login from './components/auth/Login';
+import Register from './components/auth/Register';
+import RegisterChoice from './components/auth/RegisterChoice';
+
+// Student Components
+import StudentDashboard from './components/student/StudentDashboard';
+import BookInterview from './components/student/BookInterview';
+import CompleteProfile from './components/student/CompleteProfile';
+import BookSecondInterview from './components/student/BookSecondInterview';
+import StudentInterviewDetails from './components/student/StudentInterviewDetails';
+
+// Teacher Components
+import TeacherDashboard from './components/teacher/TeacherDashboard';
+import TeacherMilestones from './components/teacher/TeacherMilestones';
+import TeacherBookInterview from './components/teacher/BookInterview';
+import TeacherCourses from './components/teacher/TeacherCourses';
+
+// Admin Components
+import AdminDashboard from './components/admin/AdminDashboard';
+import InterviewManagement from './components/admin/InterviewManagement';
+import TeacherManagement from './components/admin/TeacherManagement';
+import TeacherInterviewManagement from './components/admin/TeacherInterviewManagement'; 
+import MilestoneManagement from './components/admin/MilestoneManagement';
+import StudentManagement from './components/admin/StudentManagement';
+
+import ClassManagement from './components/admin/ClassManagement'; 
+import CourseManagement from './components/admin/CourseManagement';
+
+import Settings from './components/admin/Settings';
+
+import Reports from './components/admin/Reports';
+
+import WeeklySyllabusManagement from './components/admin/WeeklySyllabusManagement';
+
+import '@fortawesome/fontawesome-free/css/all.min.css';
+
+// --- Route Guard Components ---
+
+const ProtectedRoute = ({ children, requiredRole, allowedStatuses }) => {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+  
+  if (loading) {
+    return <LoadingSpinner />;
+  }
+  
+  if (!user) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+  
+  if (requiredRole && user.role !== requiredRole) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  
+  // Check if user status is allowed for this route
+  if (allowedStatuses && user.role === 'student') {
+    const studentStatus = localStorage.getItem('studentStatus') || 'pending';
+    if (!allowedStatuses.includes(studentStatus)) {
+      return <Navigate to="/student/dashboard" replace />;
+    }
+  }
+  
+  // Special handling for teacher routes
+// For teachers, check status and redirect accordingly
+if (user.role === 'teacher') {
+  // Get teacher status from localStorage
+  const teacherStatus = localStorage.getItem('teacherStatus') || 'pending';
+  
+  console.log('Teacher status:', teacherStatus); // Debug log
+  console.log('Current path:', location.pathname); // Debug log
+  
+  // If on generic dashboard path, redirect based on status
+  if (location.pathname === '/dashboard') {
+    return <Navigate to="/teacher/dashboard" replace />;
+  }
+  
+  // If trying to access a page not allowed for their status, redirect to dashboard
+  if (teacherStatus === 'pending' && location.pathname !== '/teacher/dashboard') {
+    return <Navigate to="/teacher/dashboard" replace />;
+  }
+  
+  // If it's an approved teacher on the book interview page, set a flag
+  if (teacherStatus === 'approved' && location.pathname === '/teacher/book-interview') {
+    localStorage.setItem('hasInterview', 'true');
+  }
+  
+  // If it's a scheduled or completed teacher on the book interview page, redirect to dashboard
+  if ((teacherStatus === 'interview_scheduled' || teacherStatus === 'interview_completed') && location.pathname === '/teacher/book-interview') {
+    return <Navigate to="/teacher/dashboard" replace />;
+  }
+}
+  return children;
+};
+
+const PublicRoute = ({ children }) => {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+  
+  if (loading) {
+    return <LoadingSpinner />;
+  }
+  
+  if (user) {
+    // Don't redirect immediately, let role-based routing handle it
+    return <Navigate to="/dashboard" state={{ from: location }} replace />;
+  }
+  
+  return children;
+};
+
+// In App.js, update the AuthenticatedLayout component
+
+const AuthenticatedLayout = ({ children }) => {
+  const { user } = useAuth();
+  const location = useLocation();
+  
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  
+  // Get teacher status from user object or localStorage
+  const teacherStatus = user.teacherStatus || localStorage.getItem('teacherStatus') || 'pending';
+  
+  // Get student status from localStorage
+  const studentStatus = localStorage.getItem('studentStatus') || 'pending';
+  
+  // Check if the user is a teacher with pending status
+  const isPendingTeacher = user.role === 'teacher' && teacherStatus === 'pending';
+  
+  // Check if the user is a student with pending or pending_approval status
+  const isPendingStudent = user.role === 'student' && (studentStatus === 'pending' || studentStatus === 'pending_approval');
+  
+  // Check if the user is a teacher with approved status
+  const isApprovedTeacher = user.role === 'teacher' && teacherStatus === 'approved';
+  
+  // Check if the user is a teacher with scheduled status
+  const isScheduledTeacher = user.role === 'teacher' && teacherStatus === 'interview_scheduled';
+  
+  // Check if the user is a teacher with completed status
+  const isCompletedTeacher = user.role === 'teacher' && teacherStatus === 'interview_completed';
+  
+  // Check if the user is a teacher with active status
+  const isActiveTeacher = user.role === 'teacher' && teacherStatus === 'active';
+  
+  // Check if the current path is the teacher book interview page
+  const isTeacherBookInterviewPage = location.pathname === '/teacher/book-interview';
+  
+  // Check if the current path is the teacher milestones page
+  const isTeacherMilestonesPage = location.pathname === '/teacher/milestones';
+  
+  // Check if the current path is the teacher dashboard page
+  const isTeacherDashboardPage = location.pathname === '/teacher/dashboard';
+  
+  // Check if the current path is the student book interview page
+  const isStudentBookInterviewPage = location.pathname === '/student/book-interview';
+  
+  // Check if the current path is the student complete profile page
+  const isStudentCompleteProfilePage = location.pathname === '/student/complete-profile';
+  
+  // Check if the current path is the student book second interview page
+  const isStudentBookSecondInterviewPage = location.pathname === '/student/book-second-interview';
+  
+  // Check if the current path is the student interview details page
+  const isStudentInterviewDetailsPage = location.pathname === '/student/interview-details';
+  
+  // If it's a pending teacher, don't render the sidebar for any page
+  if (isPendingTeacher) {
+    return (
+      <div style={{ flex: 1, padding: '24px', maxWidth: '1200px', margin: '0 auto', minHeight: '100vh' }}>
+        {children}
+      </div>
+    );
+  }
+  
+  // If it's a pending student, don't render the sidebar for any page
+  if (isPendingStudent) {
+    return (
+      <div style={{ flex: 1, padding: '24px', maxWidth: '1200px', margin: '0 auto', minHeight: '100vh' }}>
+        {children}
+      </div>
+    );
+  }
+  
+  // If it's an approved teacher on the book interview page, don't render the sidebar
+  if (isApprovedTeacher && isTeacherBookInterviewPage) {
+    return (
+      <div style={{ flex: 1, padding: '24px', maxWidth: '1200px', margin: '0 auto', minHeight: '100vh' }}>
+        {children}
+      </div>
+    );
+  }
+  
+  // If it's a scheduled or completed teacher on the milestones page, don't render the sidebar
+  if ((isScheduledTeacher || isCompletedTeacher) && isTeacherMilestonesPage) {
+    return (
+      <div style={{ flex: 1, padding: '24px', maxWidth: '1200px', margin: '0 auto', minHeight: '100vh' }}>
+        {children}
+      </div>
+    );
+  }
+  
+  // If it's a scheduled or completed teacher on the dashboard page, don't render the sidebar
+  if ((isScheduledTeacher || isCompletedTeacher) && isTeacherDashboardPage) {
+    return (
+      <div style={{ flex: 1, padding: '24px', maxWidth: '1200px', margin: '0 auto', minHeight: '100vh' }}>
+        {children}
+      </div>
+    );
+  }
+  
+  // If it's an active teacher, always show the sidebar
+  if (isActiveTeacher) {
+    return (
+      <div style={{ display: 'flex' }}>
+        <Sidebar />
+        <div style={{ marginLeft: '260px', flex: 1, padding: '24px', minHeight: '100vh' }}>
+          {children}
+        </div>
+      </div>
+    );
+  }
+  
+  // Default case - show sidebar
+  return (
+    <div style={{ display: 'flex', minHeight: '100vh' }}>
+      <Sidebar />
+      <div style={{ marginLeft: '260px', flex: 1, padding: '24px', minHeight: '100vh' }}>
+        {children}
+      </div>
+    </div>
+  );
+};
+
+// --- Main App Routing Logic ---
+function AppRoutes() {
+  return (
+    <Router>
+      <Routes>
+        <Route path="/student/book-second-interview" element={
+          <ProtectedRoute requiredRole="student" allowedStatuses={['trial', 'pending_approval']}>
+            <AuthenticatedLayout>
+              <BookSecondInterview />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+        {/* Public Routes */}
+        <Route path="/register-choice" element={
+          <PublicRoute>
+            <RegisterChoice />
+          </PublicRoute>
+        } />
+        <Route path="/login" element={
+          <PublicRoute>
+            <Login />
+          </PublicRoute>
+        } />
+        <Route path="/register" element={
+          <PublicRoute>
+            <Register />
+          </PublicRoute>
+        } />
+        
+        {/* Student Routes */}
+        <Route path="/student/book-interview" element={
+          <ProtectedRoute requiredRole="student" allowedStatuses={['pending']}>
+            <AuthenticatedLayout>
+              <BookInterview />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/student/complete-profile" element={
+          <ProtectedRoute requiredRole="student">
+            <AuthenticatedLayout>
+              <CompleteProfile />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/student/dashboard" element={
+          <ProtectedRoute requiredRole="student">
+            <AuthenticatedLayout>
+              <StudentDashboard />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/student/interview-details" element={
+          <ProtectedRoute requiredRole="student" allowedStatuses={['trial', 'pending_approval']}>
+            <AuthenticatedLayout>
+              <StudentInterviewDetails />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+              
+          {/* Teacher Routes */}
+          <Route path="/teacher/dashboard" element={
+            <ProtectedRoute requiredRole="teacher">
+              <AuthenticatedLayout>
+                <TeacherDashboard />
+              </AuthenticatedLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/teacher/book-interview" element={
+            <ProtectedRoute requiredRole="teacher">
+              <AuthenticatedLayout>
+                <TeacherBookInterview />
+              </AuthenticatedLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/teacher/milestones" element={
+            <ProtectedRoute requiredRole="teacher">
+              <AuthenticatedLayout>
+                <TeacherMilestones />
+              </AuthenticatedLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/teacher/courses" element={
+            <ProtectedRoute requiredRole="teacher">
+              <AuthenticatedLayout>
+                <TeacherCourses />
+              </AuthenticatedLayout>
+            </ProtectedRoute>
+          } />
+        
+        {/* Admin Routes */}
+        <Route path="/admin/dashboard" element={
+          <ProtectedRoute requiredRole="admin">
+            <AuthenticatedLayout>
+              <AdminDashboard />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/interviews" element={
+          <ProtectedRoute requiredRole="admin">
+            <AuthenticatedLayout>
+              <InterviewManagement />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/teachers" element={
+          <ProtectedRoute requiredRole="admin">
+            <AuthenticatedLayout>
+              <TeacherManagement />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/teacher-interviews" element={
+          <ProtectedRoute requiredRole="admin">
+            <AuthenticatedLayout>
+              <TeacherInterviewManagement />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/milestones" element={
+          <ProtectedRoute requiredRole="admin">
+            <AuthenticatedLayout>
+              <MilestoneManagement />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/students" element={
+          <ProtectedRoute requiredRole="admin">
+            <AuthenticatedLayout>
+              <StudentManagement />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/courses" element={
+          <ProtectedRoute requiredRole="admin">
+            <AuthenticatedLayout>
+              <CourseManagement />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/classes" element={
+          <ProtectedRoute requiredRole="admin">
+            <AuthenticatedLayout>
+              <ClassManagement />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/settings" element={
+          <ProtectedRoute requiredRole="admin">
+            <AuthenticatedLayout>
+              <Settings />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/reports" element={
+          <ProtectedRoute requiredRole="admin">
+            <AuthenticatedLayout>
+              <Reports />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/syllabi" element={
+          <ProtectedRoute requiredRole="admin">
+            <AuthenticatedLayout>
+              <WeeklySyllabusManagement />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+        
+        {/* Main Dashboard Route - redirects based on role */}
+        <Route path="/dashboard" element={
+          <ProtectedRoute>
+            <DashboardSwitch />
+          </ProtectedRoute>
+        } />
+        
+        {/* Fallback Route */}
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      </Routes>
+    </Router>
+  );
+}
+
+// Dashboard Switch Component - handles role-based routing
+// src/App.js - Update the DashboardSwitch component
+
+const DashboardSwitch = () => {
+  const { user } = useAuth();
+  const location = useLocation();
+  
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  
+  // For students, check status and redirect accordingly
+  if (user.role === 'student') {
+    // Get student status from localStorage if available
+    const studentStatus = localStorage.getItem('studentStatus') || 'pending';
+    const profileCompleted = localStorage.getItem('profileCompleted') === 'true';
+    
+    // If on generic dashboard path, redirect based on status
+    if (location.pathname === '/dashboard') {
+      if (studentStatus === 'pending') {
+        return <Navigate to="/student/book-interview" replace />;
+      } else if (studentStatus === 'trial' || studentStatus === 'pending_approval') {
+        return <Navigate to="/student/dashboard" replace />;
+      } else if (studentStatus === 'active' || studentStatus === 'paid') {
+        return <Navigate to="/student/dashboard" replace />;
+      }
+    }
+    
+    // If trying to access a page not allowed for their status, redirect to dashboard
+    if (studentStatus === 'pending' && location.pathname !== '/student/book-interview') {
+      return <Navigate to="/student/book-interview" replace />;
+    }
+    
+    if (studentStatus === 'trial' || studentStatus === 'pending_approval') {
+      if (location.pathname === '/student/complete-profile' && profileCompleted) {
+        return <Navigate to="/student/dashboard" replace />;
+      }
+      
+      if (location.pathname === '/student/learning' || 
+          location.pathname === '/student/tutoring' || 
+          location.pathname === '/student/account') {
+        return <Navigate to="/student/dashboard" replace />;
+      }
+    }
+  }
+  
+  // For teachers, check status and redirect accordingly
+  if (user.role === 'teacher') {
+    // Get teacher status from localStorage
+    const teacherStatus = localStorage.getItem('teacherStatus') || 'pending';
+    
+    console.log('Teacher status:', teacherStatus); // Debug log
+    console.log('Current path:', location.pathname); // Debug log
+    
+    // If on generic dashboard path, redirect based on status
+    if (location.pathname === '/dashboard') {
+      if (teacherStatus === 'pending') {
+        return <Navigate to="/teacher/dashboard" replace />;
+      } else if (teacherStatus === 'approved' && !localStorage.getItem('hasInterview')) {
+        return <Navigate to="/teacher/book-interview" replace />;
+      } else if (teacherStatus === 'interview_scheduled' || teacherStatus === 'interview_completed' || teacherStatus === 'active') {
+        return <Navigate to="/teacher/dashboard" replace />;
+      }
+    }
+    
+    // If trying to access a page not allowed for their status, redirect to dashboard
+    if (teacherStatus === 'pending' && location.pathname !== '/teacher/dashboard') {
+      return <Navigate to="/teacher/dashboard" replace />;
+    }
+    
+    // If it's an approved teacher on the book interview page, set a flag
+    if (teacherStatus === 'approved' && location.pathname === '/teacher/book-interview') {
+      localStorage.setItem('hasInterview', 'true');
+    }
+    
+    // If it's a scheduled or completed teacher on the book interview page, redirect to dashboard
+    if ((teacherStatus === 'interview_scheduled' || teacherStatus === 'interview_completed') && location.pathname === '/teacher/book-interview') {
+      return <Navigate to="/teacher/dashboard" replace />;
+    }
+  }
+  
+  switch (user.role) {
+    case 'teacher':
+      return <Navigate to="/teacher/dashboard" replace />;
+    case 'admin':
+      return <Navigate to="/admin/dashboard" replace />;
+    default:
+      return <Navigate to="/login" replace />;
+  }
+};
+
+// --- Root App Component with Navigation State Management ---
+
+function App() {
+  const [navigationReady, setNavigationReady] = useState(false);
+
+  useEffect(() => {
+    // Set navigation ready after a short delay
+    const timer = setTimeout(() => {
+      setNavigationReady(true);
+    }, 100);
+    
+    return () => clearTimeout(timer);
+  }, []);
+
+  return (
+    <AuthProvider>
+      {navigationReady ? <AppRoutes /> : <div className="app-loading">Loading application...</div>}
+    </AuthProvider>
+  );
+}
+
+export default App;
+
+// Add some basic CSS for the loading state
+const styles = `
+  .app-loading {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    background-color: #f5f5f5;
+    color: white;
+    font-size: 18px;
+  }
+`;
+
+// Inject the styles into the document head
+if (typeof document !== 'undefined') {
+  const styleElement = document.createElement('style');
+  styleElement.textContent = styles;
+  document.head.appendChild(styleElement);
+}

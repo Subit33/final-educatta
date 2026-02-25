@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "builds": [
+    {
+      "src": "server.js",
+      "use": "@vercel/node"
+    }
+  ],
+  "env": {
+    "DB_USER": "@db_user",
+    "DB_HOST": "@db_host",
+    "DB_DATABASE": "@db_database",
+    "DB_PASSWORD": "@db_password",
+    "DB_PORT": "@db_port",
+    "JWT_SECRET": "@jwt_secret",
+    "CALENDLY_TOKEN": "@calendly_token"
+  }
+}

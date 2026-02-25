@@ -1,0 +1,662 @@
+.teacher-interview-management {
+  padding: 20px;
+  max-width: 1400px;
+  margin: 0 auto;
+  font-family: 'Roboto', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.teacher-interview-management h2 {
+  margin-bottom: 20px;
+  color: #333;
+  font-weight: 500;
+}
+
+.interview-list {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  padding: 24px;
+  margin-bottom: 24px;
+}
+
+.interview-list h3 {
+  margin-top: 0;
+  margin-bottom: 20px;
+  color: #333;
+  font-weight: 500;
+}
+
+/* Table responsive container */
+.table-responsive {
+  overflow-x: auto;
+  margin-bottom: 20px;
+}
+
+.interview-list table {
+  width: 100%;
+  min-width: 1200px;
+  border-collapse: collapse;
+}
+
+.interview-list th, 
+.interview-list td {
+  padding: 12px 8px;
+  text-align: left;
+  border-bottom: 1px solid #e0e0e0;
+  vertical-align: middle;
+}
+
+.interview-list th {
+  background-color: #f5f7fa;
+  font-weight: 500;
+  color: #455a64;
+  white-space: nowrap;
+}
+
+.interview-list tr:hover {
+  background-color: #f9f9f9;
+}
+
+/* Action buttons container */
+.action-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  min-width: 280px;
+}
+
+/* Button styles */
+.approve-btn, .reject-btn, .view-btn {
+  padding: 8px 12px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  min-width: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.view-btn {
+  background-color: #f5f7fa;
+  color: #455a64;
+}
+
+.view-btn:hover {
+  background-color: #e1e5ea;
+}
+
+.approve-btn {
+  background-color: #4caf50;
+  color: white;
+}
+
+.approve-btn:hover:not(:disabled) {
+  background-color: #388e3c;
+}
+
+.reject-btn {
+  background-color: #f44336;
+  color: white;
+}
+
+.reject-btn:hover:not(:disabled) {
+  background-color: #d32f2f;
+}
+
+.approve-btn:disabled, .reject-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Status and score badges */
+.status-badge {
+  display: inline-block;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 500;
+  border-radius: 4px;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.status-badge.scheduled {
+  background-color: #e3f2fd;
+  color: #1565c0;
+}
+
+.status-badge.approved {
+  background-color: #e8f5e9;
+  color: #2e7d32;
+}
+
+.status-badge.rejected {
+  background-color: #ffebee;
+  color: #c62828;
+}
+
+.score-cell {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.mini-score-circle {
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  border: 3px solid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  font-size: 10px;
+}
+
+.recommendation-badge {
+  display: inline-block;
+  padding: 3px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  border-radius: 4px;
+  color: white;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+/* Modal styles - Fixed scrollbar issues */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.modal {
+  background-color: white;
+  border-radius: 12px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+  max-width: 1000px;
+  width: 100%;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.teacher-details-modal {
+  max-width: 1000px;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 24px;
+  border-bottom: 1px solid #e0e0e0;
+  background-color: #f8f9fa;
+  flex-shrink: 0;
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 20px;
+  color: #333;
+  font-weight: 500;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  cursor: pointer;
+  color: #757575;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  transition: background-color 0.2s;
+}
+
+.modal-close:hover {
+  background-color: #e0e0e0;
+}
+
+.modal-body {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 16px 24px;
+  border-top: 1px solid #e0e0e0;
+  background-color: #f8f9fa;
+  flex-shrink: 0;
+}
+
+.btn {
+  padding: 10px 16px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+.btn-secondary {
+  background-color: #f5f7fa;
+  color: #455a64;
+}
+
+.btn-secondary:hover {
+  background-color: #e1e5ea;
+}
+
+/* Teacher details styles - Fixed scrollbar issues */
+.teacher-details {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.teacher-header {
+  display: flex;
+  align-items: center;
+  padding: 24px;
+  background-color: #f8f9fa;
+  border-bottom: 1px solid #e0e0e0;
+  flex-shrink: 0;
+}
+
+.teacher-avatar {
+  margin-right: 16px;
+}
+
+.avatar-circle {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 24px;
+  font-weight: 500;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+}
+
+.teacher-info {
+  flex: 1;
+}
+
+.teacher-info h3 {
+  margin: 0 0 8px 0;
+  font-size: 24px;
+  color: #333;
+  font-weight: 500;
+}
+
+.teacher-score {
+  display: flex;
+  align-items: center;
+}
+
+.score-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 16px;
+  border-radius: 6px;
+  color: white;
+}
+
+.score-value {
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.score-label {
+  font-size: 12px;
+  opacity: 0.9;
+}
+
+.teacher-tabs {
+  display: flex;
+  background-color: white;
+  border-bottom: 1px solid #e0e0e0;
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+
+.tab-button {
+  padding: 16px 24px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  color: #757575;
+  position: relative;
+  transition: color 0.2s;
+  white-space: nowrap;
+}
+
+.tab-button.active {
+  color: #2196f3;
+}
+
+.tab-button.active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background-color: #2196f3;
+}
+
+.tab-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.info-item {
+  display: flex;
+  align-items: flex-start;
+  padding: 16px;
+  background-color: #f8f9fa;
+  border-radius: 8px;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.info-item:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.info-item.full-width {
+  grid-column: 1 / -1;
+}
+
+.info-icon {
+  margin-right: 16px;
+  color: #757575;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  flex-shrink: 0;
+}
+
+.info-icon .material-icons {
+  font-size: 20px;
+}
+
+.info-details {
+  flex: 1;
+}
+
+.info-label {
+  font-size: 12px;
+  color: #757575;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.info-value {
+  font-size: 14px;
+  color: #333;
+  line-height: 1.4;
+}
+
+/* Score breakdown styles */
+.score-section {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.score-overview {
+  display: flex;
+  align-items: center;
+  padding: 24px;
+  background-color: #f8f9fa;
+  border-radius: 12px;
+}
+
+.score-circular {
+  width: 120px;
+  height: 120px;
+  margin-right: 24px;
+  flex-shrink: 0;
+}
+
+.circular-chart {
+  display: block;
+  margin: 0;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.circle-bg {
+  fill: none;
+  stroke: #eee;
+  stroke-width: 3.8;
+}
+
+.circle {
+  fill: none;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  animation: progress 1s ease-out forwards;
+}
+
+@keyframes progress {
+  0% {
+    stroke-dasharray: 0 100;
+  }
+}
+
+.percentage {
+  fill: #333;
+  font-family: sans-serif;
+  font-size: 0.5em;
+  text-anchor: middle;
+  font-weight: bold;
+}
+
+.score-details {
+  flex: 1;
+}
+
+.score-text {
+  font-size: 24px;
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+
+.score-subtext {
+  font-size: 14px;
+  color: #757575;
+}
+
+.factors-container {
+  padding: 24px;
+  background-color: #f8f9fa;
+  border-radius: 12px;
+}
+
+.factors-container h5 {
+  margin: 0 0 16px 0;
+  font-size: 16px;
+  color: #455a64;
+  font-weight: 500;
+}
+
+.factors-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.factor-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.factor-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.factor-name {
+  font-size: 14px;
+  color: #333;
+}
+
+.factor-points {
+  font-weight: 500;
+}
+
+.points.achieved {
+  color: #4caf50;
+}
+
+.points.not-achieved {
+  color: #f44336;
+}
+
+.factor-progress {
+  height: 6px;
+  background-color: #e0e0e0;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.factor-progress-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.5s ease;
+}
+
+.factor-progress-fill.achieved {
+  background-color: #4caf50;
+}
+
+.factor-progress-fill.not-achieved {
+  background-color: #f44336;
+}
+
+.loading {
+  text-align: center;
+  padding: 40px;
+  color: #666;
+  font-size: 16px;
+}
+
+.loading-state {
+  text-align: center;
+  padding: 40px;
+  color: #666;
+  font-size: 16px;
+}
+
+/* Responsive design */
+@media (max-width: 1400px) {
+  .teacher-interview-management {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  .teacher-interview-management {
+    padding: 10px;
+  }
+  
+  .modal-overlay {
+    padding: 10px;
+  }
+  
+  .teacher-header {
+    flex-direction: column;
+    text-align: center;
+  }
+  
+  .teacher-avatar {
+    margin-right: 0;
+    margin-bottom: 16px;
+  }
+  
+  .teacher-tabs {
+    justify-content: center;
+  }
+  
+  .tab-button {
+    padding: 12px 16px;
+  }
+  
+  .score-overview {
+    flex-direction: column;
+    text-align: center;
+  }
+  
+  .score-circular {
+    margin-right: 0;
+    margin-bottom: 16px;
+  }
+  
+  .info-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .action-buttons {
+    flex-direction: column;
+    min-width: auto;
+    gap: 8px;
+  }
+  
+  .approve-btn, .reject-btn, .view-btn {
+    width: 100%;
+    min-width: auto;
+  }
+  
+  .interview-list th, 
+  .interview-list td {
+    padding: 8px 4px;
+    font-size: 12px;
+  }
+}
+
+/* Material Icons import */
+@import url('https://fonts.googleapis.com/icon?family=Material+Icons');
