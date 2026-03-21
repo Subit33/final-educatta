@@ -1,10 +1,12 @@
 import React from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useSiteSettings } from '../../context/SiteSettingsContext';
 import NavigationCSS from '../styles/Navigation.css';
 
 const Navigation = () => {
   const { user, logout } = useAuth();
+  const { siteName } = useSiteSettings();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -23,7 +25,7 @@ const Navigation = () => {
   return (
     <nav className="navbar">
       <div className="nav-brand">
-        <Link to="/">EduCatta</Link>
+        <Link to="/">{siteName}</Link>
       </div>
       
       <div className="nav-links">

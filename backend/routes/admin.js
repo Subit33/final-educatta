@@ -64,7 +64,9 @@ const {
   getCourseById,
   createCourse,
   updateCourse,
-  deleteCourse
+  deleteCourse,
+  updateCourseOfferingPricing,
+  bulkUpdateCoursePricing
 } = require('../controllers/courseController');
 
 const {
@@ -147,6 +149,8 @@ router.get('/courses/:id', authenticate, checkRole('admin'), getCourseById);
 router.post('/courses', authenticate, checkRole('admin'), createCourse);
 router.put('/courses/:id', authenticate, checkRole('admin'), updateCourse);
 router.delete('/courses/:id', authenticate, checkRole('admin'), deleteCourse);
+router.put('/courses/:id/offerings/:offeringId/pricing', authenticate, checkRole('admin'), updateCourseOfferingPricing);
+router.put('/courses/:id/pricing', authenticate, checkRole('admin'), bulkUpdateCoursePricing);
 
 // --- Class Routes ---
 router.get('/classes', authenticate, checkRole('admin'), getAllClasses);

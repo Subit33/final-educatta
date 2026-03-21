@@ -15,7 +15,11 @@ export const AuthProvider = ({ children }) => {
       // Fetch user data
       api.get('/auth/me')
         .then(response => {
-          setUser(response.data.user);
+          const u = response.data.user;
+          if (u && u.role === 'student' && u.sign_up_status) {
+            localStorage.setItem('studentStatus', u.sign_up_status);
+          }
+          setUser(u);
           // Don't redirect here, let the component handle it
         })
         .catch(error => {
@@ -34,6 +38,9 @@ export const AuthProvider = ({ children }) => {
       const { token, user } = response.data;
       
       localStorage.setItem('token', token);
+      if (user && user.role === 'student' && user.sign_up_status) {
+        localStorage.setItem('studentStatus', user.sign_up_status);
+      }
       setUser(user);
       
       return { success: true };

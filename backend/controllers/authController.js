@@ -1,6 +1,43 @@
 const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const db = require('../config/db');
 const { generateToken } = require('../config/auth');
+const { sendPasswordResetOtpEmail, isMailConfigured } = require('../services/email');
+
+const PASSWORD_RESET_EXPIRY = '30m';
+const OTP_EXPIRY_MINUTES = 10;
+const OTP_RESEND_COOLDOWN_SECONDS = 60;
+const OTP_MAX_ATTEMPTS = 5;
+
+const buildPasswordResetSecret = (passwordHash) => `${process.env.JWT_SECRET}:${passwordHash}`;
+const buildOtpHash = (otpCode) => {
+  const pepper = process.env.JWT_SECRET || 'educatta-otp-pepper';
+  return crypto.createHash('sha256').update(`${otpCode}:${pepper}`).digest('hex');
+};
+
+const generateOtpCode = () => String(Math.floor(100000 + Math.random() * 900000));
+
+const ensurePasswordResetOtpTable = async () => {
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS public.password_reset_otps (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+      otp_hash VARCHAR(255) NOT NULL,
+      expires_at TIMESTAMP NOT NULL,
+      attempt_count INTEGER NOT NULL DEFAULT 0,
+      max_attempts INTEGER NOT NULL DEFAULT 5,
+      used_at TIMESTAMP NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+    )
+  `);
+
+  await db.query(`
+    CREATE INDEX IF NOT EXISTS idx_password_reset_otps_user_created
+    ON public.password_reset_otps(user_id, created_at DESC)
+  `);
+};
 
 const register = async (req, res) => {
   try {
@@ -11,6 +48,7 @@ const register = async (req, res) => {
       first_name, 
       last_name, 
       high_school_id,
+      home_address,
       // Teacher specific fields
       date_of_birth,
       gender,
@@ -67,14 +105,24 @@ const register = async (req, res) => {
     if (role === 'student') {
       const studentId = `STU${Date.now()}`;
       const createStudentQuery = `
-        INSERT INTO public.students (user_id, student_id, high_school_id)
-        VALUES ($1, $2, $3)
+        INSERT INTO public.students (
+          user_id,
+          student_id,
+          date_of_birth,
+          gender,
+          high_school_id,
+          home_address
+        )
+        VALUES ($1, $2, $3, $4, $5, $6)
       `;
       
       await db.query(createStudentQuery, [
-        newUser.id, 
-        studentId, 
-        high_school_id || null
+        newUser.id,
+        studentId,
+        date_of_birth || null,
+        gender || null,
+        high_school_id || null,
+        home_address || null
       ]);
     } else if (role === 'teacher') {
       const teacherId = `TCH${Date.now()}`;
@@ -186,7 +234,8 @@ const login = async (req, res) => {
         email: user.email,
         role: user.role,
         first_name: user.first_name,
-        last_name: user.last_name
+        last_name: user.last_name,
+        sign_up_status: user.sign_up_status || null
       }
     });
   } catch (error) {
@@ -208,7 +257,8 @@ const getMe = async (req, res) => {
         email: req.user.email,
         role: req.user.role,
         first_name: req.user.first_name,
-        last_name: req.user.last_name
+        last_name: req.user.last_name,
+        sign_up_status: req.user.sign_up_status || null
       }
     });
   } catch (error) {
@@ -217,4 +267,252 @@ const getMe = async (req, res) => {
   }
 };
 
-module.exports = { register, login, getMe };
+const forgotPassword = async (req, res) => {
+  try {
+    await ensurePasswordResetOtpTable();
+
+    const email = (req.body?.email || '').trim().toLowerCase();
+
+    if (!email) {
+      return res.status(400).json({ message: 'Email is required' });
+    }
+
+    const userResult = await db.query(
+      'SELECT id, email, password FROM public.users WHERE LOWER(email) = $1 LIMIT 1',
+      [email]
+    );
+
+    // Do not reveal whether the account exists.
+    if (userResult.rows.length === 0) {
+      return res.json({
+        message: 'If an account exists for this email, an OTP has been sent and is valid for 10 minutes.'
+      });
+    }
+
+    const user = userResult.rows[0];
+
+    const cooldownQuery = `
+      SELECT created_at
+      FROM public.password_reset_otps
+      WHERE user_id = $1 AND used_at IS NULL
+      ORDER BY created_at DESC
+      LIMIT 1
+    `;
+    const cooldownResult = await db.query(cooldownQuery, [user.id]);
+
+    if (cooldownResult.rows.length > 0) {
+      const latestCreatedAt = new Date(cooldownResult.rows[0].created_at);
+      const secondsSinceLast = Math.floor((Date.now() - latestCreatedAt.getTime()) / 1000);
+
+      if (secondsSinceLast < OTP_RESEND_COOLDOWN_SECONDS) {
+        return res.status(429).json({
+          message: `Please wait ${OTP_RESEND_COOLDOWN_SECONDS - secondsSinceLast}s before requesting another OTP.`
+        });
+      }
+    }
+
+    const otpCode = generateOtpCode();
+    const otpHash = buildOtpHash(otpCode);
+
+    await db.query(
+      `
+        UPDATE public.password_reset_otps
+        SET used_at = NOW(), updated_at = NOW()
+        WHERE user_id = $1 AND used_at IS NULL
+      `,
+      [user.id]
+    );
+
+    await db.query(
+      `
+        INSERT INTO public.password_reset_otps (
+          user_id,
+          otp_hash,
+          expires_at,
+          attempt_count,
+          max_attempts
+        ) VALUES ($1, $2, NOW() + ($3 || ' minutes')::interval, 0, $4)
+      `,
+      [user.id, otpHash, OTP_EXPIRY_MINUTES, OTP_MAX_ATTEMPTS]
+    );
+
+    const emailResult = await sendPasswordResetOtpEmail({
+      to: user.email,
+      otp: otpCode
+    });
+
+    if (!emailResult.sent) {
+      console.warn(`Password reset OTP email not sent for ${user.email}: ${emailResult.reason}`);
+    }
+
+    console.log(`Password reset OTP generated for ${user.email}`);
+
+    const payload = {
+      message: 'If an account exists for this email, an OTP has been sent and is valid for 10 minutes.'
+    };
+
+    if (process.env.NODE_ENV !== 'production' || !isMailConfigured()) {
+      payload.dev_otp = otpCode;
+      payload.delivery = emailResult.sent ? 'email' : 'console/dev';
+    }
+
+    return res.json(payload);
+  } catch (error) {
+    console.error('Forgot password error:', error);
+    return res.status(500).json({ message: 'Server error' });
+  }
+};
+
+const resetPassword = async (req, res) => {
+  try {
+    await ensurePasswordResetOtpTable();
+
+    const { token, email, otp, password } = req.body || {};
+
+    if (!password || password.length < 8) {
+      return res.status(400).json({ message: 'Password must be at least 8 characters long' });
+    }
+
+    // OTP-based flow
+    if (!token) {
+      const normalizedEmail = (email || '').trim().toLowerCase();
+      const normalizedOtp = String(otp || '').trim();
+
+      if (!normalizedEmail || !normalizedOtp) {
+        return res.status(400).json({ message: 'Email and OTP are required' });
+      }
+
+      const userResult = await db.query(
+        'SELECT id FROM public.users WHERE LOWER(email) = $1 LIMIT 1',
+        [normalizedEmail]
+      );
+
+      if (userResult.rows.length === 0) {
+        return res.status(400).json({ message: 'Invalid OTP or email' });
+      }
+
+      const user = userResult.rows[0];
+
+      const otpResult = await db.query(
+        `
+          SELECT *
+          FROM public.password_reset_otps
+          WHERE user_id = $1
+            AND used_at IS NULL
+          ORDER BY created_at DESC
+          LIMIT 1
+        `,
+        [user.id]
+      );
+
+      if (otpResult.rows.length === 0) {
+        return res.status(400).json({ message: 'Invalid OTP or email' });
+      }
+
+      const otpRecord = otpResult.rows[0];
+
+      if (new Date(otpRecord.expires_at) < new Date()) {
+        await db.query(
+          'UPDATE public.password_reset_otps SET used_at = NOW(), updated_at = NOW() WHERE id = $1',
+          [otpRecord.id]
+        );
+        return res.status(400).json({ message: 'OTP has expired. Please request a new one.' });
+      }
+
+      if (otpRecord.attempt_count >= otpRecord.max_attempts) {
+        await db.query(
+          'UPDATE public.password_reset_otps SET used_at = NOW(), updated_at = NOW() WHERE id = $1',
+          [otpRecord.id]
+        );
+        return res.status(400).json({ message: 'OTP attempt limit exceeded. Please request a new OTP.' });
+      }
+
+      const expectedHash = buildOtpHash(normalizedOtp);
+
+      if (expectedHash !== otpRecord.otp_hash) {
+        await db.query(
+          `
+            UPDATE public.password_reset_otps
+            SET attempt_count = attempt_count + 1,
+                updated_at = NOW()
+            WHERE id = $1
+          `,
+          [otpRecord.id]
+        );
+
+        return res.status(400).json({ message: 'Invalid OTP or email' });
+      }
+
+      const salt = await bcrypt.genSalt(10);
+      const hashedPassword = await bcrypt.hash(password, salt);
+
+      await db.query('BEGIN');
+      try {
+        await db.query(
+          'UPDATE public.users SET password = $1, updated_at = NOW() WHERE id = $2',
+          [hashedPassword, user.id]
+        );
+
+        await db.query(
+          `
+            UPDATE public.password_reset_otps
+            SET used_at = NOW(), updated_at = NOW()
+            WHERE user_id = $1 AND used_at IS NULL
+          `,
+          [user.id]
+        );
+
+        await db.query('COMMIT');
+      } catch (transactionError) {
+        await db.query('ROLLBACK');
+        throw transactionError;
+      }
+
+      return res.json({ message: 'Password reset successful. You can now log in.' });
+    }
+
+    // Token-based flow (legacy compatibility)
+
+    const decoded = jwt.decode(token);
+    if (!decoded || !decoded.sub || decoded.type !== 'password_reset') {
+      return res.status(400).json({ message: 'Invalid or expired reset token' });
+    }
+
+    const userId = Number(decoded.sub);
+    if (!Number.isFinite(userId)) {
+      return res.status(400).json({ message: 'Invalid or expired reset token' });
+    }
+
+    const userResult = await db.query(
+      'SELECT id, password FROM public.users WHERE id = $1 LIMIT 1',
+      [userId]
+    );
+
+    if (userResult.rows.length === 0) {
+      return res.status(400).json({ message: 'Invalid or expired reset token' });
+    }
+
+    const user = userResult.rows[0];
+
+    try {
+      jwt.verify(token, buildPasswordResetSecret(user.password));
+    } catch (verifyError) {
+      return res.status(400).json({ message: 'Invalid or expired reset token' });
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+
+    await db.query(
+      'UPDATE public.users SET password = $1, updated_at = NOW() WHERE id = $2',
+      [hashedPassword, user.id]
+    );
+
+    return res.json({ message: 'Password reset successful. You can now log in.' });
+  } catch (error) {
+    console.error('Reset password error:', error);
+    return res.status(500).json({ message: 'Server error' });
+  }
+};
+
+module.exports = { register, login, getMe, forgotPassword, resetPassword };

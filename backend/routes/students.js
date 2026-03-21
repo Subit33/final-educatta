@@ -10,7 +10,10 @@ const {
   getUpcomingClasses,
   getRecentAssignments,
   getNotifications,
-  getGrades
+  getGrades,
+  getPaymentOptions,
+  createPaymentIntent,
+  getPaymentStatus
 } = require('../controllers/studentController');
 
 // Get student profile
@@ -28,6 +31,10 @@ router.get('/upcoming-classes', authenticate, checkRole('student'), getUpcomingC
 router.get('/recent-assignments', authenticate, checkRole('student'), getRecentAssignments);
 router.get('/notifications', authenticate, checkRole('student'), getNotifications);
 router.get('/grades', authenticate, checkRole('student'), getGrades);
+
+router.get('/payment/options', authenticate, checkRole('student'), getPaymentOptions);
+router.get('/payment/status', authenticate, checkRole('student'), getPaymentStatus);
+router.post('/payment/intent', authenticate, checkRole('student'), createPaymentIntent);
 
 // Get high schools
 router.get('/high-schools', async (req, res) => {

@@ -1,5 +1,37 @@
 const db = require('../config/db');
 const CalendlyService = require('../services/calendly');
+const Stripe = require('stripe');
+const { finalizePaymentBySessionId } = require('./paymentController');
+
+const parseNullableNumeric = (value) => {
+  if (value === null || value === undefined) return null;
+
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : null;
+  }
+
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+const getStripeClient = () => {
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key || !key.startsWith('sk_')) {
+    return null;
+  }
+
+  return new Stripe(key, {
+    apiVersion: '2024-06-20'
+  });
+};
 
 const getStudentProfile = async (req, res) => {
   try {
@@ -7,9 +39,59 @@ const getStudentProfile = async (req, res) => {
     
     // Get student details
     const studentQuery = `
-      SELECT s.*, u.first_name, u.last_name, u.email, u.sign_up_status
+      SELECT 
+        s.*, 
+        u.first_name, 
+        u.last_name, 
+        u.email, 
+        u.sign_up_status,
+        spd.academic_level AS academic_average,
+        spd.dream_university_career,
+        spd.school_awards_aiming,
+        spd.previous_tutoring_experience,
+        spd.previous_tutoring_good,
+        spd.previous_tutoring_bad,
+        spd.previous_tutoring_location,
+        spd.passionate_about,
+        spd.favourite_subject,
+        spd.sports_played,
+        spd.favourite_movie_tv,
+        spd.dream_job,
+        spd.proudest_achievement,
+        spd.languages_spoken,
+        spd.fun_fact,
+        spd.pets,
+        spd.favourite_holiday,
+        spd.preferred_music_genre,
+        spd.siblings,
+        spd.like_about_school,
+        spd.free_time_activities,
+        spd.has_job,
+        spd.tags,
+        spd.goal_atar,
+        COALESCE(spd.learning_style[1], '') AS learning_style,
+        CASE
+          WHEN spd.availability IS NULL THEN ARRAY[]::text[]
+          WHEN jsonb_typeof(spd.availability) = 'array'
+            AND jsonb_array_length(spd.availability) > 0
+            AND jsonb_typeof(spd.availability -> 0) = 'array'
+          THEN ARRAY(SELECT jsonb_array_elements_text(spd.availability -> 0))
+          WHEN jsonb_typeof(spd.availability) = 'array'
+          THEN ARRAY(SELECT jsonb_array_elements_text(spd.availability))
+          ELSE ARRAY[]::text[]
+        END AS availability_days,
+        pgd.full_name AS parent_name,
+        pgd.phone_number AS parent_phone,
+        pgd.email_address AS parent_email,
+        COALESCE((
+          SELECT array_agg(ss.subject_name ORDER BY ss.subject_name)
+          FROM public.student_subjects ss
+          WHERE ss.student_id = s.id
+        ), ARRAY[]::text[]) AS subjects
       FROM public.students s
       JOIN public.users u ON s.user_id = u.id
+      LEFT JOIN public.student_profile_details spd ON spd.student_id = s.id
+      LEFT JOIN public.parent_guardian_details pgd ON pgd.student_id = s.id
       WHERE s.user_id = $1
     `;
     
@@ -69,7 +151,9 @@ const getStudentProfile = async (req, res) => {
       interview_time: interview.start_time,
       event_uri: interview.event_uri,
       is_second_interview: interview.is_second_interview || false,
-      has_scheduled_second_interview: hasScheduledSecondInterview
+      has_scheduled_second_interview: hasScheduledSecondInterview,
+      requires_payment: currentStatus === 'payment_pending',
+      can_access_dashboard: currentStatus === 'active' || currentStatus === 'paid'
     };
     
     console.log('Sending student profile data:', response);
@@ -180,27 +264,14 @@ const bookInterview = async (req, res) => {
         interview: result.rows[0]
       });
     } else {
-      // For first interview, activate trial period
-      const trialEndDate = new Date();
-      trialEndDate.setDate(trialEndDate.getDate() + 7); // 7-day trial
-      
-      const updateStudentQuery = `
-        UPDATE public.students 
-        SET trial_start_date = NOW(), trial_end_date = $1
-        WHERE id = $2
-      `;
-      
-      await db.query(updateStudentQuery, [trialEndDate, student.id]);
-      
-      // Update user sign_up_status to 'trial'
+      // For first interview, mark as interview_scheduled — admin must approve before trial starts
       const updateUserQuery = `
         UPDATE public.users 
-        SET sign_up_status = 'trial'
+        SET sign_up_status = 'interview_scheduled'
         WHERE id = $1
       `;
-      
       await db.query(updateUserQuery, [student.user_id]);
-      
+
       res.status(201).json({
         message: 'First interview booked successfully',
         interview: result.rows[0]
@@ -264,6 +335,23 @@ const updateStudentProfile = async (req, res) => {
       previous_tutoring_bad,
       previous_tutoring_location
     } = req.body;
+
+    const normalizedSubjects = Array.isArray(subjects) ? subjects : [];
+    const normalizedAvailabilityDays = Array.isArray(availability_days) ? availability_days : [];
+    const normalizedLanguagesSpoken = Array.isArray(languages_spoken) ? languages_spoken : [];
+    const normalizedTags = Array.isArray(tags) ? tags : [];
+    const normalizedLearningStyle = learning_style ? [learning_style] : [];
+    const normalizedGoalAtar = parseNullableNumeric(goal_atar);
+    const normalizedHighSchoolId = parseNullableNumeric(high_school_id);
+
+    if (goal_atar !== '' && goal_atar !== null && goal_atar !== undefined && normalizedGoalAtar === null) {
+      return res.status(400).json({
+        message: 'Validation failed',
+        errors: {
+          goal_atar: 'Goal ATAR must be a valid number'
+        }
+      });
+    }
     
     // Validation
     const validationErrors = {};
@@ -380,7 +468,7 @@ const updateStudentProfile = async (req, res) => {
         date_of_birth,
         gender,
         home_address,
-        high_school_id,
+        normalizedHighSchoolId,
         userId
       ];
       
@@ -453,15 +541,12 @@ const updateStudentProfile = async (req, res) => {
         RETURNING *
       `;
       
-      // Convert learning_style to an array if it's a string
-      const learningStyleArray = learning_style ? [learning_style] : [];
-      
       const profileDetailsValues = [
         result.rows[0].id,
         academic_average,
         dream_university_career,
         school_awards_aiming,
-        learningStyleArray,
+        normalizedLearningStyle,
         previous_tutoring_experience,
         previous_tutoring_good,
         previous_tutoring_bad,
@@ -472,7 +557,7 @@ const updateStudentProfile = async (req, res) => {
         favourite_movie_tv,
         dream_job,
         proudest_achievement,
-        languages_spoken,
+        normalizedLanguagesSpoken,
         fun_fact,
         pets,
         favourite_holiday,
@@ -481,9 +566,9 @@ const updateStudentProfile = async (req, res) => {
         like_about_school,
         free_time_activities,
         has_job,
-        tags,
-        goal_atar,
-        JSON.stringify([availability_days])
+        normalizedTags,
+        normalizedGoalAtar,
+        JSON.stringify([normalizedAvailabilityDays])
       ];
       
       await db.query(profileDetailsQuery, profileDetailsValues);
@@ -523,8 +608,10 @@ const updateStudentProfile = async (req, res) => {
         DO NOTHING
       `;
       
-      // Insert each subject
-      for (const subject of subjects) {
+      // Replace subject list with the latest selection
+      await db.query('DELETE FROM public.student_subjects WHERE student_id = $1', [result.rows[0].id]);
+
+      for (const subject of normalizedSubjects) {
         await db.query(subjectsQuery, [result.rows[0].id, subject]);
       }
       
@@ -541,21 +628,41 @@ const updateStudentProfile = async (req, res) => {
         // If the column doesn't exist, just log the error and continue
         console.warn('Could not update profile_completed status. Column might not exist:', err.message);
       }
-      
-      // Update user status to pending_approval
+
+      const currentUserResult = await db.query(
+        `
+          SELECT sign_up_status
+          FROM public.users
+          WHERE id = $1
+          FOR UPDATE
+        `,
+        [userId]
+      );
+
+      if (currentUserResult.rows.length === 0) {
+        await db.query('ROLLBACK');
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      const currentSignUpStatus = currentUserResult.rows[0].sign_up_status;
+      const nextSignUpStatus = ['trial', 'pending_approval'].includes(currentSignUpStatus)
+        ? 'pending_approval'
+        : currentSignUpStatus;
+
       const updateUserQuery = `
         UPDATE public.users 
-        SET sign_up_status = 'pending_approval'
-        WHERE id = $1
+        SET sign_up_status = $1
+        WHERE id = $2
       `;
       
-      await db.query(updateUserQuery, [userId]);
+      await db.query(updateUserQuery, [nextSignUpStatus, userId]);
       
       await db.query('COMMIT');
       
       res.json({
         message: 'Profile updated successfully',
-        student: result.rows[0]
+        student: result.rows[0],
+        sign_up_status: nextSignUpStatus
       });
     } catch (error) {
       await db.query('ROLLBACK');
@@ -630,6 +737,23 @@ const completeProfile = async (req, res) => {
       previous_tutoring_bad,
       previous_tutoring_location
     } = req.body;
+
+    const normalizedSubjects = Array.isArray(subjects) ? subjects : [];
+    const normalizedAvailabilityDays = Array.isArray(availability_days) ? availability_days : [];
+    const normalizedLanguagesSpoken = Array.isArray(languages_spoken) ? languages_spoken : [];
+    const normalizedTags = Array.isArray(tags) ? tags : [];
+    const normalizedLearningStyle = learning_style ? [learning_style] : [];
+    const normalizedGoalAtar = parseNullableNumeric(goal_atar);
+    const normalizedHighSchoolId = parseNullableNumeric(high_school_id);
+
+    if (goal_atar !== '' && goal_atar !== null && goal_atar !== undefined && normalizedGoalAtar === null) {
+      return res.status(400).json({
+        message: 'Validation failed',
+        errors: {
+          goal_atar: 'Goal ATAR must be a valid number'
+        }
+      });
+    }
     
     // Validation (same as before)
     const validationErrors = {};
@@ -663,7 +787,7 @@ const completeProfile = async (req, res) => {
         date_of_birth,
         gender,
         home_address,
-        high_school_id,
+        normalizedHighSchoolId,
         userId
       ];
       
@@ -736,15 +860,12 @@ const completeProfile = async (req, res) => {
         RETURNING *
       `;
       
-      // Convert learning_style to an array if it's a string
-      const learningStyleArray = learning_style ? [learning_style] : [];
-      
       const profileDetailsValues = [
         result.rows[0].id,
         academic_average,
         dream_university_career,
         school_awards_aiming,
-        learningStyleArray,
+        normalizedLearningStyle,
         previous_tutoring_experience,
         previous_tutoring_good,
         previous_tutoring_bad,
@@ -755,7 +876,7 @@ const completeProfile = async (req, res) => {
         favourite_movie_tv,
         dream_job,
         proudest_achievement,
-        languages_spoken,
+        normalizedLanguagesSpoken,
         fun_fact,
         pets,
         favourite_holiday,
@@ -764,9 +885,9 @@ const completeProfile = async (req, res) => {
         like_about_school,
         free_time_activities,
         has_job,
-        tags,
-        goal_atar,
-        JSON.stringify([availability_days])
+        normalizedTags,
+        normalizedGoalAtar,
+        JSON.stringify([normalizedAvailabilityDays])
       ];
       
       await db.query(profileDetailsQuery, profileDetailsValues);
@@ -806,8 +927,10 @@ const completeProfile = async (req, res) => {
         DO NOTHING
       `;
       
-      // Insert each subject
-      for (const subject of subjects) {
+      // Replace subject list with the latest selection
+      await db.query('DELETE FROM public.student_subjects WHERE student_id = $1', [result.rows[0].id]);
+
+      for (const subject of normalizedSubjects) {
         await db.query(subjectsQuery, [result.rows[0].id, subject]);
       }
       
@@ -1006,6 +1129,277 @@ const getGrades = async (req, res) => {
   }
 };
 
+const getPaymentOptions = async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    const studentQuery = `
+      SELECT s.id, u.sign_up_status
+      FROM public.students s
+      JOIN public.users u ON u.id = s.user_id
+      WHERE s.user_id = $1
+    `;
+
+    const studentResult = await db.query(studentQuery, [userId]);
+
+    if (studentResult.rows.length === 0) {
+      return res.status(404).json({ message: 'Student not found' });
+    }
+
+    const student = studentResult.rows[0];
+
+    const offeringsQuery = `
+      SELECT
+        co.id,
+        c.title,
+        c.code,
+        co.academic_year,
+        co.term,
+        co.campus,
+        co.room_number,
+        co.enrollment_fee,
+        co.currency,
+        EXISTS (
+          SELECT 1
+          FROM public.enrollments e
+          WHERE e.student_id = $1
+            AND e.course_offering_id = co.id
+            AND e.is_deleted = false
+        ) AS already_enrolled,
+        EXISTS (
+          SELECT 1
+          FROM public.student_payments sp
+          WHERE sp.student_id = $1
+            AND sp.course_offering_id = co.id
+            AND sp.status = 'paid'
+        ) AS already_paid
+      FROM public.course_offerings co
+      JOIN public.courses c ON c.id = co.course_id
+      WHERE co.is_deleted = false
+        AND c.is_deleted = false
+        AND co.status IN ('planned', 'active')
+      ORDER BY co.academic_year DESC, co.term ASC, c.title ASC
+    `;
+
+    const offeringsResult = await db.query(offeringsQuery, [student.id]);
+
+    res.json({
+      sign_up_status: student.sign_up_status,
+      offerings: offeringsResult.rows
+    });
+  } catch (error) {
+    console.error('Error fetching payment options:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+const createPaymentIntent = async (req, res) => {
+  try {
+    const stripe = getStripeClient();
+
+    if (!stripe) {
+      return res.status(503).json({
+        message: 'Online payments are not yet enabled. Please contact the Educatta admin team to complete your enrollment.'
+      });
+    }
+
+    const userId = req.user.id;
+    const { course_offering_id } = req.body;
+
+    if (!course_offering_id) {
+      return res.status(400).json({ message: 'course_offering_id is required' });
+    }
+
+    const studentQuery = `
+      SELECT s.id, u.sign_up_status, u.email, u.first_name, u.last_name
+      FROM public.students s
+      JOIN public.users u ON u.id = s.user_id
+      WHERE s.user_id = $1
+    `;
+
+    const studentResult = await db.query(studentQuery, [userId]);
+
+    if (studentResult.rows.length === 0) {
+      return res.status(404).json({ message: 'Student not found' });
+    }
+
+    const student = studentResult.rows[0];
+
+    if (student.sign_up_status !== 'payment_pending') {
+      return res.status(400).json({
+        message: 'Payment is only available after second interview approval'
+      });
+    }
+
+    const offeringQuery = `
+      SELECT co.id, co.enrollment_fee, co.currency, c.title, c.code
+      FROM public.course_offerings co
+      JOIN public.courses c ON c.id = co.course_id
+      WHERE co.id = $1 AND co.is_deleted = false
+    `;
+
+    const offeringResult = await db.query(offeringQuery, [course_offering_id]);
+
+    if (offeringResult.rows.length === 0) {
+      return res.status(404).json({ message: 'Course offering not found' });
+    }
+
+    const offering = offeringResult.rows[0];
+
+    const amount = parseNullableNumeric(offering.enrollment_fee);
+
+    if (amount === null || amount <= 0) {
+      return res.status(400).json({
+        message: 'Selected course does not have a valid enrollment fee'
+      });
+    }
+
+    const insertPaymentQuery = `
+      INSERT INTO public.student_payments (
+        student_id,
+        course_offering_id,
+        amount,
+        currency,
+        status,
+        provider
+      ) VALUES ($1, $2, $3, $4, 'pending', 'stripe')
+      RETURNING *
+    `;
+
+    const paymentResult = await db.query(insertPaymentQuery, [
+      student.id,
+      course_offering_id,
+      amount,
+      offering.currency || 'AUD'
+    ]);
+
+    const paymentRecord = paymentResult.rows[0];
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+    const unitAmount = Math.round(amount * 100);
+
+    const session = await stripe.checkout.sessions.create({
+      mode: 'payment',
+      customer_email: student.email,
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: (offering.currency || 'AUD').toLowerCase(),
+            unit_amount: unitAmount,
+            product_data: {
+              name: `${offering.title} (${offering.code})`,
+              description: `Enrollment fee for ${offering.term || ''} ${offering.academic_year || ''}`.trim()
+            }
+          }
+        }
+      ],
+      metadata: {
+        payment_id: String(paymentRecord.id),
+        student_id: String(student.id),
+        course_offering_id: String(course_offering_id)
+      },
+      success_url: `${frontendUrl}/student/payment?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${frontendUrl}/student/payment?checkout=cancel`
+    });
+
+    await db.query(
+      `
+        UPDATE public.student_payments
+        SET checkout_session_id = $1, updated_at = NOW()
+        WHERE id = $2
+      `,
+      [session.id, paymentRecord.id]
+    );
+
+    res.status(201).json({
+      message: 'Checkout session created',
+      payment: {
+        ...paymentRecord,
+        checkout_session_id: session.id
+      },
+      checkout_url: session.url,
+      checkout_session_id: session.id
+    });
+  } catch (error) {
+    console.error('Error creating payment intent:', error);
+    const stripeMsg = error?.raw?.message || error?.message;
+    res.status(500).json({ message: stripeMsg || 'Server error' });
+  }
+};
+
+const confirmPayment = async (req, res) => {
+  return res.status(400).json({
+    message: 'Manual payment confirmation is disabled. Complete checkout via Stripe.'
+  });
+};
+
+const getPaymentStatus = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const sessionId = (req.query?.session_id || '').trim();
+
+    const studentQuery = `
+      SELECT s.id, s.is_paid, u.sign_up_status
+      FROM public.students s
+      JOIN public.users u ON u.id = s.user_id
+      WHERE s.user_id = $1
+    `;
+
+    let studentResult = await db.query(studentQuery, [userId]);
+
+    if (studentResult.rows.length === 0) {
+      return res.status(404).json({ message: 'Student not found' });
+    }
+
+    let student = studentResult.rows[0];
+
+    // Fallback finalization: if Stripe webhook is delayed, verify session on-demand.
+    if (sessionId && student.sign_up_status === 'payment_pending') {
+      try {
+        const stripe = getStripeClient();
+
+        if (stripe) {
+          const checkoutSession = await stripe.checkout.sessions.retrieve(sessionId);
+
+          if (checkoutSession && checkoutSession.payment_status === 'paid') {
+            await finalizePaymentBySessionId(
+              checkoutSession.id,
+              checkoutSession.payment_intent,
+              student.id
+            );
+
+            studentResult = await db.query(studentQuery, [userId]);
+            student = studentResult.rows[0] || student;
+          }
+        }
+      } catch (sessionError) {
+        console.error('Error verifying checkout session during payment status check:', sessionError.message);
+      }
+    }
+
+    const latestPaymentQuery = `
+      SELECT sp.*, c.title AS course_title, c.code AS course_code
+      FROM public.student_payments sp
+      JOIN public.course_offerings co ON co.id = sp.course_offering_id
+      JOIN public.courses c ON c.id = co.course_id
+      WHERE sp.student_id = $1
+      ORDER BY sp.created_at DESC
+      LIMIT 1
+    `;
+
+    const latestPaymentResult = await db.query(latestPaymentQuery, [student.id]);
+
+    res.json({
+      sign_up_status: student.sign_up_status,
+      is_paid: student.is_paid,
+      latest_payment: latestPaymentResult.rows[0] || null
+    });
+  } catch (error) {
+    console.error('Error fetching payment status:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
 
 module.exports = {
   getStudentProfile,
@@ -1017,4 +1411,7 @@ module.exports = {
   getRecentAssignments,
   getNotifications,
   getGrades,
+  getPaymentOptions,
+  createPaymentIntent,
+  getPaymentStatus,
 };

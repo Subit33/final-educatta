@@ -1,14 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import Sidebar from './Sidebar';
 import api from '../../services/api';
 import '../styles/StudentDashboard.css';
 
 const StudentDashboard = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const [activeSection, setActiveSection] = useState('home');
   const [student, setStudent] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -17,16 +16,23 @@ const StudentDashboard = () => {
   const [trialHoursLeft, setTrialHoursLeft] = useState(0);
   const [trialMinutesLeft, setTrialMinutesLeft] = useState(0);
   const [trialSecondsLeft, setTrialSecondsLeft] = useState(0);
+  const [paymentStatus, setPaymentStatus] = useState(null);
+  const [paymentOfferings, setPaymentOfferings] = useState([]);
+  const [upcomingClasses, setUpcomingClasses] = useState([]);
+  const [recentAssignments, setRecentAssignments] = useState([]);
+  const [grades, setGrades] = useState([]);
+  const [notifications, setNotifications] = useState([]);
 
   useEffect(() => {
     if (student && student.sign_up_status) {
-      // Store student status in localStorage for sidebar access
       localStorage.setItem('studentStatus', student.sign_up_status);
-      
-      // Store profile completion status
       localStorage.setItem('profileCompleted', student.profile_completed ? 'true' : 'false');
+
+      if (student.sign_up_status === 'payment_pending' && location.pathname !== '/student/account') {
+        navigate('/student/payment');
+      }
     }
-  }, [student]);
+  }, [location.pathname, navigate, student]);
 
   useEffect(() => {
     const handleStorageChange = (e) => {
@@ -43,6 +49,29 @@ const StudentDashboard = () => {
     return () => {
       window.removeEventListener('storage', handleStorageChange);
     };
+  }, []);
+
+  const updateTrialTimer = useCallback((trialEndDate) => {
+    const now = new Date();
+    const end = new Date(trialEndDate);
+    const diff = end - now;
+
+    if (diff > 0) {
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+      setTrialDaysLeft(days);
+      setTrialHoursLeft(hours);
+      setTrialMinutesLeft(minutes);
+      setTrialSecondsLeft(seconds);
+    } else {
+      setTrialDaysLeft(0);
+      setTrialHoursLeft(0);
+      setTrialMinutesLeft(0);
+      setTrialSecondsLeft(0);
+    }
   }, []);
 
   useEffect(() => {
@@ -75,12 +104,72 @@ const StudentDashboard = () => {
 
     fetchStudentData();
 
-    // Set active section based on hash
+  }, [navigate, updateTrialTimer]);
+
+  useEffect(() => {
+    const fetchPaymentInsights = async () => {
+      try {
+        const [statusResponse, optionsResponse] = await Promise.all([
+          api.get('/students/payment/status'),
+          api.get('/students/payment/options')
+        ]);
+
+        setPaymentStatus(statusResponse.data || null);
+        setPaymentOfferings(Array.isArray(optionsResponse.data?.offerings) ? optionsResponse.data.offerings : []);
+      } catch (paymentError) {
+        // Payment data is optional on this page; fallback widgets still render from profile data.
+        console.error('Error fetching payment insights:', paymentError);
+      }
+    };
+
+    fetchPaymentInsights();
+  }, []);
+
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      const [classesResult, assignmentsResult, gradesResult, notificationsResult] = await Promise.allSettled([
+        api.get('/students/upcoming-classes'),
+        api.get('/students/recent-assignments'),
+        api.get('/students/grades'),
+        api.get('/students/notifications')
+      ]);
+
+      setUpcomingClasses(classesResult.status === 'fulfilled' && Array.isArray(classesResult.value?.data) ? classesResult.value.data : []);
+      setRecentAssignments(assignmentsResult.status === 'fulfilled' && Array.isArray(assignmentsResult.value?.data) ? assignmentsResult.value.data : []);
+      setGrades(gradesResult.status === 'fulfilled' && Array.isArray(gradesResult.value?.data) ? gradesResult.value.data : []);
+      setNotifications(notificationsResult.status === 'fulfilled' && Array.isArray(notificationsResult.value?.data) ? notificationsResult.value.data : []);
+    };
+
+    fetchDashboardData();
+  }, []);
+
+  useEffect(() => {
+    const path = location.pathname;
+
+    if (path === '/student/learning') {
+      setActiveSection('learning');
+      return;
+    }
+
+    if (path === '/student/tutoring') {
+      setActiveSection('tutoring');
+      return;
+    }
+
+    if (path === '/student/account') {
+      setActiveSection('account');
+      return;
+    }
+
+    // Backward compatibility with hash-based navigation.
     const hash = window.location.hash.substring(1);
     if (hash) {
       setActiveSection(hash);
+      return;
     }
-  }, [navigate]);
+
+    setActiveSection('home');
+  }, [location.pathname]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -90,35 +179,7 @@ const StudentDashboard = () => {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [student?.sign_up_status, student?.trial_end_date]);
-
-  const updateTrialTimer = (trialEndDate) => {
-    const now = new Date();
-    const end = new Date(trialEndDate);
-    const diff = end - now;
-
-    if (diff > 0) {
-      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-      const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-
-      setTrialDaysLeft(days);
-      setTrialHoursLeft(hours);
-      setTrialMinutesLeft(minutes);
-      setTrialSecondsLeft(seconds);
-    } else {
-      setTrialDaysLeft(0);
-      setTrialHoursLeft(0);
-      setTrialMinutesLeft(0);
-      setTrialSecondsLeft(0);
-    }
-  };
-
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
+  }, [student, updateTrialTimer]);
 
   const formatTimeUnit = (value, unit) => {
     return value.toString().padStart(2, '0') + unit;
@@ -208,10 +269,13 @@ const renderActionBanner = () => {
   // Case 3: Student has completed profile and is waiting for approval
   if (sign_up_status === 'pending_approval') {
     return (
-      <div className="trial-banner warning">
+      <div className="trial-banner pending-review-banner">
         <div className="trial-info">
-          <span className="trial-text">Profile completed</span>
-          <span className="trial-countdown">Waiting for final approval</span>
+          <span className="trial-status-pill">Profile submitted</span>
+          <span className="trial-text">Waiting for final approval</span>
+          <span className="trial-countdown">
+            Your profile is complete. Our team is reviewing your details and will update your account soon.
+          </span>
         </div>
         <div className="trial-actions">
           {has_scheduled_second_interview ? (
@@ -257,6 +321,25 @@ const renderActionBanner = () => {
     );
   }
   
+  if (sign_up_status === 'payment_pending') {
+    return (
+      <div className="trial-banner pending-review-banner">
+        <div className="trial-info">
+          <span className="trial-status-pill">Payment required</span>
+          <span className="trial-text">Review your details before you pay</span>
+          <span className="trial-countdown">
+            Your profile is saved. You can update any detail from your account page, then return to Stripe checkout when ready.
+          </span>
+        </div>
+        <div className="trial-actions">
+          <button className="upgrade-button" onClick={() => navigate('/student/payment')}>
+            Continue to payment
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   // Case 5: Student is fully active. No banner needed.
   if (sign_up_status === 'active' || sign_up_status === 'paid') {
     return null;
@@ -267,111 +350,350 @@ const renderActionBanner = () => {
   return null;
 };
 
+  const actionBanner = renderActionBanner();
+  const displayName = [student?.first_name, student?.last_name].filter(Boolean).join(' ') || user?.name || user?.email || 'Student';
+  const displayInitials = displayName
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('') || 'ST';
+  const formatDetail = (value) => {
+    if (Array.isArray(value)) {
+      return value.length ? value.join(', ') : 'Not provided';
+    }
+
+    if (typeof value === 'boolean') {
+      return value ? 'Yes' : 'No';
+    }
+
+    if (value === null || value === undefined) {
+      return 'Not provided';
+    }
+
+    const normalizedValue = String(value).trim();
+    return normalizedValue || 'Not provided';
+  };
+  const formatStatus = (value) => (value ? value.split('_').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ') : 'Unknown');
+
+  const profileChecks = useMemo(() => {
+    const checks = [
+      { label: 'Basic profile', done: Boolean(student?.first_name && student?.last_name && (student?.email || user?.email)) },
+      { label: 'Academic details', done: Boolean(student?.academic_average && student?.subjects && student?.availability_days) },
+      { label: 'Parent / guardian', done: Boolean(student?.parent_name && student?.parent_phone && student?.parent_email) },
+      { label: 'Address and languages', done: Boolean(student?.home_address && student?.languages_spoken) },
+      { label: 'Profile submitted', done: Boolean(student?.profile_completed) },
+      { label: 'Enrollment paid', done: ['paid', 'active'].includes(student?.sign_up_status) }
+    ];
+
+    const completed = checks.filter((item) => item.done).length;
+    const total = checks.length;
+
+    return {
+      checks,
+      completed,
+      total,
+      percent: Math.round((completed / total) * 100)
+    };
+  }, [student, user?.email]);
+
+  const nextActions = useMemo(() => {
+    const actions = [];
+
+    if (!student) {
+      return actions;
+    }
+
+    if (!student.profile_completed) {
+      actions.push({
+        title: 'Complete your profile',
+        detail: 'Finish all required fields to move forward.',
+        cta: 'Complete profile',
+        onClick: () => navigate('/student/complete-profile')
+      });
+    }
+
+    if (student.sign_up_status === 'pending') {
+      actions.push({
+        title: 'Book first interview',
+        detail: 'Choose your first interview slot to start onboarding.',
+        cta: 'Book interview',
+        onClick: () => navigate('/student/book-interview')
+      });
+    }
+
+    if ((student.sign_up_status === 'trial' || student.sign_up_status === 'pending_approval' || student.sign_up_status === 'trial_expired') && !student.has_scheduled_second_interview && !student.second_interview_completed) {
+      actions.push({
+        title: 'Schedule second interview',
+        detail: 'Second interview is required before final approval.',
+        cta: 'Book second interview',
+        onClick: () => navigate('/student/book-second-interview')
+      });
+    }
+
+    if (student.sign_up_status === 'payment_pending') {
+      actions.push({
+        title: 'Complete enrollment payment',
+        detail: 'You are one step away from full learning access.',
+        cta: 'Go to payment',
+        onClick: () => navigate('/student/payment')
+      });
+    }
+
+    if (['active', 'paid'].includes(student.sign_up_status)) {
+      actions.push({
+        title: 'Open learning workspace',
+        detail: 'Continue your classes, tasks, and progress tracking.',
+        cta: 'Go to learning',
+        onClick: () => navigate('/student/learning')
+      });
+      actions.push({
+        title: 'Review performance',
+        detail: 'Check your tutoring insights and progress trends.',
+        cta: 'View progress',
+        onClick: () => navigate('/student/tutoring')
+      });
+    }
+
+    return actions;
+  }, [navigate, student]);
+
+  const upcomingMilestones = useMemo(() => {
+    if (!student) {
+      return [];
+    }
+
+    const milestones = [
+      {
+        key: 'profile',
+        title: 'Profile completion',
+        status: student.profile_completed ? 'Done' : 'Pending',
+        description: student.profile_completed ? 'Profile data submitted successfully.' : 'Required for interview review and onboarding.'
+      },
+      {
+        key: 'interviews',
+        title: 'Interview stage',
+        status: student.has_scheduled_second_interview || student.second_interview_completed ? 'In progress' : 'Pending',
+        description: student.has_scheduled_second_interview
+          ? 'Second interview is already scheduled.'
+          : student.second_interview_completed
+            ? 'Interview rounds are completed.'
+            : 'Book or complete your next interview round.'
+      },
+      {
+        key: 'approval',
+        title: 'Admin approval',
+        status: ['payment_pending', 'paid', 'active'].includes(student.sign_up_status) ? 'Done' : 'Pending',
+        description: ['payment_pending', 'paid', 'active'].includes(student.sign_up_status)
+          ? 'Your profile has passed approval.'
+          : 'Approval unlocks the enrollment payment step.'
+      },
+      {
+        key: 'payment',
+        title: 'Enrollment payment',
+        status: ['paid', 'active'].includes(student.sign_up_status) ? 'Done' : student.sign_up_status === 'payment_pending' ? 'Action required' : 'Locked',
+        description: ['paid', 'active'].includes(student.sign_up_status)
+          ? 'Payment confirmed and account unlocked.'
+          : student.sign_up_status === 'payment_pending'
+            ? 'Choose a course and pay to unlock full access.'
+            : 'Available after interview approval.'
+      }
+    ];
+
+    return milestones;
+  }, [student]);
+
+  const activeOfferingsCount = useMemo(
+    () => paymentOfferings.filter((offering) => !offering.already_paid && !offering.already_enrolled).length,
+    [paymentOfferings]
+  );
+
+  const unreadNotificationsCount = useMemo(
+    () => notifications.filter((item) => !item.is_read).length,
+    [notifications]
+  );
+
+  const recentAssignmentCompletionRate = useMemo(() => {
+    if (!recentAssignments.length) {
+      return 0;
+    }
+
+    const completedCount = recentAssignments.filter((assignment) => assignment.status && assignment.status !== 'not_submitted').length;
+    return Math.round((completedCount / recentAssignments.length) * 100);
+  }, [recentAssignments]);
+
+  const averageCourseGrade = useMemo(() => {
+    if (!grades.length) {
+      return null;
+    }
+
+    const numericValues = grades
+      .map((grade) => Number.parseFloat(grade.grade))
+      .filter((value) => Number.isFinite(value));
+
+    if (!numericValues.length) {
+      return null;
+    }
+
+    const total = numericValues.reduce((sum, value) => sum + value, 0);
+    return (total / numericValues.length).toFixed(1);
+  }, [grades]);
+
+  const formatDateTime = (value) => {
+    if (!value) {
+      return 'Date pending';
+    }
+
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) {
+      return 'Date pending';
+    }
+
+    return parsed.toLocaleString();
+  };
+
+  const formatDateOnly = (value) => {
+    if (!value) {
+      return 'No due date';
+    }
+
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) {
+      return 'No due date';
+    }
+
+    return parsed.toLocaleDateString();
+  };
+
+
   const renderHomeSection = () => (
     <React.Fragment>
       <div className="dashboard-section">
         <h2 className="section-title">Home</h2>
         
         <div className="dashboard-cards">
-          <div className="card">
+          <div className="card card-full">
             <div className="card-header">
-              <h3>Next Lesson</h3>
-              <span className="card-time">Today, 3:00 PM</span>
+              <h3>Action Center</h3>
+              <span className="card-time">Status: {formatStatus(student?.sign_up_status)}</span>
             </div>
             <div className="card-content">
-              <p>Mathematics - Algebra II</p>
-              <p>With: Mrs. Johnson</p>
-            </div>
-            <button className="card-button">Join Lesson</button>
-          </div>
-          
-          <div className="card">
-            <div className="card-header">
-              <h3>Action Items</h3>
-            </div>
-            <div className="card-content">
-              <div className="action-item">
-                <div className="action-icon">📝</div>
-                <div className="action-details">
-                  <p>Complete Physics homework</p>
-                  <span className="action-deadline">Due tomorrow</span>
-                </div>
-              </div>
-              <div className="action-item">
-                <div className="action-icon">💬</div>
-                <div className="action-details">
-                  <p>New message from Mr. Smith</p>
-                  <span className="action-time">2 hours ago</span>
-                </div>
+              <div className="functional-list">
+                {nextActions.length ? nextActions.map((action) => (
+                  <div className="functional-item" key={action.title}>
+                    <div>
+                      <h4>{action.title}</h4>
+                      <p>{action.detail}</p>
+                    </div>
+                    <button className="card-button" onClick={action.onClick}>{action.cta}</button>
+                  </div>
+                )) : (
+                  <div className="functional-item">
+                    <div>
+                      <h4>No pending actions</h4>
+                      <p>You are up to date. Continue tracking progress and learning.</p>
+                    </div>
+                    <button className="card-button" onClick={() => navigate('/student/learning')}>Open learning</button>
+                  </div>
+                )}
               </div>
             </div>
           </div>
         </div>
-        
+
         <div className="dashboard-cards">
           <div className="card">
             <div className="card-header">
-              <h3>Current Averages</h3>
+              <h3>Profile Completeness</h3>
+              <span className="card-time">{profileChecks.percent}% ready</span>
             </div>
             <div className="card-content">
-              <div className="average-item">
-                <div className="average-label">School Average</div>
-                <div className="average-value">78%</div>
+              <div className="progress-bar large">
+                <div className="progress-fill" style={{ width: `${profileChecks.percent}%` }}></div>
               </div>
-              <div className="average-item">
-                <div className="average-label">Educatta Average</div>
-                <div className="average-value">85%</div>
+              <div className="checklist-grid">
+                {profileChecks.checks.map((item) => (
+                  <div className="checklist-item" key={item.label}>
+                    <span className={`check-dot ${item.done ? 'done' : ''}`}>{item.done ? '✓' : '•'}</span>
+                    <span>{item.label}</span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
-          
+
           <div className="card">
             <div className="card-header">
-              <h3>Recent Tests</h3>
+              <h3>Enrollment Snapshot</h3>
             </div>
             <div className="card-content">
-              <div className="chart-placeholder">
-                <div className="chart-bar" style={{ height: '70%' }}></div>
-                <div className="chart-bar" style={{ height: '85%' }}></div>
-                <div className="chart-bar" style={{ height: '60%' }}></div>
-                <div className="chart-bar" style={{ height: '90%' }}></div>
-                <div className="chart-bar" style={{ height: '75%' }}></div>
-                <div className="chart-bar" style={{ height: '60%' }}></div>
-                <div className="chart-bar" style={{ height: '90%' }}></div>
-              </div>
-              <div className="chart-labels">
-                <span>Math</span>
-                <span>Science</span>
-                <span>English</span>
-                <span>History</span>
-                <span>Geography</span>
+              <div className="metric-grid">
+                <div className="metric-item">
+                  <span className="metric-label">Available courses</span>
+                  <strong className="metric-value">{activeOfferingsCount}</strong>
+                </div>
+                <div className="metric-item">
+                  <span className="metric-label">Latest payment</span>
+                  <strong className="metric-value">{formatStatus(paymentStatus?.latest_payment?.status || 'not_started')}</strong>
+                </div>
+                <div className="metric-item">
+                  <span className="metric-label">Upcoming classes</span>
+                  <strong className="metric-value">{upcomingClasses.length}</strong>
+                </div>
+                <div className="metric-item">
+                  <span className="metric-label">Unread alerts</span>
+                  <strong className="metric-value">{unreadNotificationsCount}</strong>
+                </div>
               </div>
             </div>
           </div>
         </div>
-        
-        <div className="card">
-          <div className="card-header">
-            <h3>Achievements</h3>
+
+        <div className="dashboard-cards">
+          <div className="card">
+            <div className="card-header">
+              <h3>Upcoming Classes</h3>
+            </div>
+            <div className="card-content">
+              {upcomingClasses.length ? (
+                <div className="data-list">
+                  {upcomingClasses.slice(0, 4).map((course) => (
+                    <div className="data-item" key={course.id}>
+                      <div>
+                        <h4>{course.course_title} ({course.course_code})</h4>
+                        <p>{course.teacher_name || 'Teacher will be assigned'}</p>
+                      </div>
+                      <span className="data-meta">{formatDateTime(course.start_time)}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="muted-text">No active class sessions yet. Once enrollment is active, classes appear here automatically.</p>
+              )}
+            </div>
           </div>
-          <div className="card-content">
-            <div className="badges">
-              <div className="badge">
-                <div className="badge-icon">🏆</div>
-                <div className="badge-name">Top Performer</div>
-              </div>
-              <div className="badge">
-                <div className="badge-icon">⭐</div>
-                <div className="badge-name">Perfect Attendance</div>
-              </div>
-              <div className="badge">
-                <div className="badge-icon">📚</div>
-                <div className="badge-name">Bookworm</div>
-              </div>
-              <div className="badge">
-                <div className="badge-icon">🎯</div>
-                <div className="badge-name">Goal Achiever</div>
-              </div>
+
+          <div className="card">
+            <div className="card-header">
+              <h3>Recent Assignments</h3>
+              <span className="card-time">{recentAssignmentCompletionRate}% completed</span>
+            </div>
+            <div className="card-content">
+              {recentAssignments.length ? (
+                <div className="data-list">
+                  {recentAssignments.slice(0, 4).map((assignment) => (
+                    <div className="data-item" key={assignment.id}>
+                      <div>
+                        <h4>{assignment.title}</h4>
+                        <p>{assignment.course_title} ({assignment.course_code})</p>
+                      </div>
+                      <span className="data-meta">Due: {formatDateOnly(assignment.due_date)}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="muted-text">No published assignments yet for your enrolled classes.</p>
+              )}
             </div>
           </div>
         </div>
@@ -385,152 +707,83 @@ const renderActionBanner = () => {
         <h2 className="section-title">Learning Management</h2>
         
         <div className="dashboard-cards">
-          <div className="card">
+          <div className="card card-full">
             <div className="card-header">
-              <h3>My Classes</h3>
+              <h3>Learning Setup</h3>
+              <span className="card-time">Live from profile + classes</span>
             </div>
             <div className="card-content">
-              <div className="class-item">
-                <div className="class-name">Mathematics - Algebra II</div>
-                <div className="class-teacher">Mrs. Johnson</div>
-                <div className="class-homework">Homework: Chapter 5 exercises</div>
-                <div className="class-schedule">Mon, Wed, Fri - 3:00 PM</div>
-              </div>
-              <div className="class-item">
-                <div className="class-name">Physics</div>
-                <div className="class-teacher">Mr. Smith</div>
-                <div className="class-homework">Homework: Lab report</div>
-                <div className="class-schedule">Tue, Thu - 1:00 PM</div>
-              </div>
-              <div className="class-item">
-                <div className="class-name">English Literature</div>
-                <div className="class-teacher">Ms. Williams</div>
-                <div className="class-homework">Homework: Essay on Shakespeare</div>
-                <div className="class-schedule">Mon, Wed, Fri - 10:00 AM</div>
-              </div>
-            </div>
-            <button className="card-button">View All Classes</button>
-          </div>
-          
-          <div className="card">
-            <div className="card-header">
-              <h3>My Roadmap</h3>
-            </div>
-            <div className="card-content">
-              <div className="roadmap-item">
-                <div className="roadmap-date">Oct 15, 2023</div>
-                <div className="roadmap-event">School Math Test</div>
-              </div>
-              <div className="roadmap-item">
-                <div className="roadmap-date">Oct 20, 2023</div>
-                <div className="roadmap-event">Educatta Physics Test</div>
-              </div>
-              <div className="roadmap-item">
-                <div className="roadmap-date">Nov 5, 2023</div>
-                <div className="roadmap-event">School English Exam</div>
-              </div>
-              <div className="roadmap-item">
-                <div className="roadmap-date">Nov 10, 2023</div>
-                <div className="roadmap-event">Educatta Math Test</div>
+              <div className="metric-grid">
+                <div className="metric-item">
+                  <span className="metric-label">Preferred subjects</span>
+                  <strong className="metric-value">{formatDetail(student?.subjects)}</strong>
+                </div>
+                <div className="metric-item">
+                  <span className="metric-label">Availability days</span>
+                  <strong className="metric-value">{formatDetail(student?.availability_days)}</strong>
+                </div>
+                <div className="metric-item">
+                  <span className="metric-label">School average</span>
+                  <strong className="metric-value">{formatDetail(student?.academic_average)}</strong>
+                </div>
+                <div className="metric-item">
+                  <span className="metric-label">Languages</span>
+                  <strong className="metric-value">{formatDetail(student?.languages_spoken)}</strong>
+                </div>
+                <div className="metric-item">
+                  <span className="metric-label">Upcoming classes</span>
+                  <strong className="metric-value">{upcomingClasses.length}</strong>
+                </div>
+                <div className="metric-item">
+                  <span className="metric-label">Recent assignments</span>
+                  <strong className="metric-value">{recentAssignments.length}</strong>
+                </div>
               </div>
             </div>
-            <button className="card-button">View Calendar</button>
           </div>
         </div>
-        
+
         <div className="dashboard-cards">
           <div className="card">
             <div className="card-header">
-              <h3>School Curriculum</h3>
+              <h3>Roadmap Milestones</h3>
             </div>
             <div className="card-content">
-              <div className="curriculum-item">
-                <div className="curriculum-subject">Mathematics</div>
-                <div className="curriculum-progress">
-                  <div className="progress-bar">
-                    <div className="progress-fill" style={{ width: '65%' }}></div>
+              <div className="functional-list compact">
+                {upcomingMilestones.map((milestone) => (
+                  <div className="roadmap-status-item" key={milestone.key}>
+                    <div className="roadmap-status-head">
+                      <strong>{milestone.title}</strong>
+                      <span className="status-chip">{milestone.status}</span>
+                    </div>
+                    <p>{milestone.description}</p>
                   </div>
-                  <span>65%</span>
-                </div>
-              </div>
-              <div className="curriculum-item">
-                <div className="curriculum-subject">Physics</div>
-                <div className="curriculum-progress">
-                  <div className="progress-bar">
-                    <div className="progress-fill" style={{ width: '45%' }}></div>
-                  </div>
-                  <span>45%</span>
-                </div>
-              </div>
-              <div className="curriculum-item">
-                <div className="curriculum-subject">English Literature</div>
-                <div className="curriculum-progress">
-                  <div className="progress-bar">
-                    <div className="progress-fill" style={{ width: '80%' }}></div>
-                  </div>
-                  <span>80%</span>
-                </div>
+                ))}
               </div>
             </div>
-            <button className="card-button">View Full Curriculum</button>
           </div>
-          
+
           <div className="card">
             <div className="card-header">
-              <h3>Request Box</h3>
+              <h3>Notifications Feed</h3>
             </div>
             <div className="card-content">
-              <div className="request-form">
-                <textarea 
-                  placeholder="Type your request to teacher here..." 
-                  rows={4}
-                ></textarea>
-                <button className="card-button">Submit Request</button>
-              </div>
+              {notifications.length ? (
+                <div className="data-list">
+                  {notifications.slice(0, 4).map((item) => (
+                    <div className="data-item" key={item.id}>
+                      <div>
+                        <h4>{item.title || 'Update'}</h4>
+                        <p>{item.message || 'New activity on your account.'}</p>
+                      </div>
+                      <span className="data-meta">{item.is_read ? 'Read' : 'New'}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="muted-text">No notifications yet. Important updates will appear here.</p>
+              )}
             </div>
-          </div>
-        </div>
-        
-        <div className="card">
-          <div className="card-header">
-            <h3>Student Community</h3>
-          </div>
-          <div className="card-content">
-            <div className="community-posts">
-              <div className="community-post">
-                <div className="post-header">
-                  <div className="post-avatar">AS</div>
-                  <div className="post-info">
-                    <div className="post-author">Alex Smith</div>
-                    <div className="post-time">2 hours ago</div>
-                  </div>
-                </div>
-                <div className="post-content">
-                  <p>Does anyone have notes from yesterday's Physics class? I missed it due to illness.</p>
-                </div>
-                <div className="post-actions">
-                  <button>Like</button>
-                  <button>Comment</button>
-                </div>
-              </div>
-              <div className="community-post">
-                <div className="post-header">
-                  <div className="post-avatar">MJ</div>
-                  <div className="post-info">
-                    <div className="post-author">Maria Johnson</div>
-                    <div className="post-time">5 hours ago</div>
-                  </div>
-                </div>
-                <div className="post-content">
-                  <p>Looking for study partners for upcoming Math test. Anyone interested?</p>
-                </div>
-                <div className="post-actions">
-                  <button>Like</button>
-                  <button>Comment</button>
-                </div>
-              </div>
-            </div>
-            <button className="card-button">View All Posts</button>
           </div>
         </div>
       </div>
@@ -545,108 +798,97 @@ const renderActionBanner = () => {
         <div className="dashboard-cards">
           <div className="card">
             <div className="card-header">
-              <h3>Performance Statistics</h3>
+              <h3>Progress Summary</h3>
             </div>
             <div className="card-content">
-              <div className="stat-item">
-                <div className="stat-label">Overall Improvement</div>
-                <div className="stat-value">+24%</div>
-                <div className="stat-chart">
-                  <div className="stat-line" style={{ width: '100%', background: 'linear-gradient(to right, #7FEA22, #112966)' }}></div>
+              <div className="metric-grid">
+                <div className="metric-item">
+                  <span className="metric-label">Completion score</span>
+                  <strong className="metric-value">{profileChecks.percent}%</strong>
                 </div>
-              </div>
-              <div className="stat-item">
-                <div className="stat-label">Homework Completion</div>
-                <div className="stat-value">92%</div>
-                <div className="stat-chart">
-                  <div className="stat-line" style={{ width: '92%', backgroundColor: '#7FEA22' }}></div>
+                <div className="metric-item">
+                  <span className="metric-label">Completed checks</span>
+                  <strong className="metric-value">{profileChecks.completed}/{profileChecks.total}</strong>
                 </div>
-              </div>
-              <div className="stat-item">
-                <div className="stat-label">Attendance Rate</div>
-                <div className="stat-value">96%</div>
-                <div className="stat-chart">
-                  <div className="stat-line" style={{ width: '96%', backgroundColor: '#7FEA22' }}></div>
+                <div className="metric-item">
+                  <span className="metric-label">Assignment completion</span>
+                  <strong className="metric-value">{recentAssignmentCompletionRate}%</strong>
                 </div>
-              </div>
-              <div className="stat-item">
-                <div className="stat-label">Class Participation</div>
-                <div className="stat-value">88%</div>
-                <div className="stat-chart">
-                  <div className="stat-line" style={{ width: '88%', backgroundColor: '#7FEA22' }}></div>
+                <div className="metric-item">
+                  <span className="metric-label">Average grade</span>
+                  <strong className="metric-value">{averageCourseGrade ? `${averageCourseGrade}%` : 'N/A'}</strong>
                 </div>
               </div>
             </div>
           </div>
-          
+
           <div className="card">
             <div className="card-header">
-              <h3>Subject Performance</h3>
+              <h3>Milestone Tracker</h3>
             </div>
             <div className="card-content">
-              <div className="subject-performance">
-                <div className="subject-item">
-                  <div className="subject-name">Mathematics</div>
-                  <div className="subject-grade">B+</div>
-                  <div className="subject-progress">
-                    <div className="progress-bar">
-                      <div className="progress-fill" style={{ width: '85%' }}></div>
+              <div className="functional-list compact">
+                {upcomingMilestones.map((milestone) => (
+                  <div className="roadmap-status-item" key={milestone.key}>
+                    <div className="roadmap-status-head">
+                      <strong>{milestone.title}</strong>
+                      <span className="status-chip">{milestone.status}</span>
                     </div>
+                    <p>{milestone.description}</p>
                   </div>
-                </div>
-                <div className="subject-item">
-                  <div className="subject-name">Physics</div>
-                  <div className="subject-grade">A-</div>
-                  <div className="subject-progress">
-                    <div className="progress-bar">
-                      <div className="progress-fill" style={{ width: '90%' }}></div>
-                    </div>
-                  </div>
-                </div>
-                <div className="subject-item">
-                  <div className="subject-name">English</div>
-                  <div className="subject-grade">B</div>
-                  <div className="subject-progress">
-                    <div className="progress-bar">
-                      <div className="progress-fill" style={{ width: '80%' }}></div>
-                    </div>
-                  </div>
-                </div>
+                ))}
               </div>
             </div>
           </div>
-          
-          <div className="card">
+        </div>
+
+        <div className="dashboard-cards">
+          <div className="card card-full">
             <div className="card-header">
-              <h3>Progress Over Time</h3>
+              <h3>Recommended Next Move</h3>
             </div>
             <div className="card-content">
-              <div className="progress-chart">
-                <div className="chart-container">
-                  <div className="chart-y-axis">
-                    <span>100%</span>
-                    <span>75%</span>
-                    <span>50%</span>
-                    <span>25%</span>
-                    <span>0%</span>
+              <div className="functional-list">
+                {(nextActions[0] ? [nextActions[0]] : [{
+                  title: 'Stay on track',
+                  detail: 'Keep your account details current and monitor payment/approval updates.',
+                  cta: 'Open account',
+                  onClick: () => navigate('/student/account')
+                }]).map((action) => (
+                  <div className="functional-item" key={action.title}>
+                    <div>
+                      <h4>{action.title}</h4>
+                      <p>{action.detail}</p>
+                    </div>
+                    <button className="card-button" onClick={action.onClick}>{action.cta}</button>
                   </div>
-                  <div className="chart-x-axis">
-                    <span>Jan</span>
-                    <span>Feb</span>
-                    <span>Mar</span>
-                    <span>Apr</span>
-                    <span>May</span>
-                    <span>Jun</span>
-                  </div>
-                  <div className="chart-line">
-                    <div className="line-point" style={{ bottom: '30%' }}></div>
-                    <div className="line-point" style={{ bottom: '45%' }}></div>
-                    <div className="line-point" style={{ bottom: '60%' }}></div>
-                    <div className="line-point" style={{ bottom: '75%' }}></div>
-                    <div className="line-point" style={{ bottom: '92%' }}></div>
-                  </div>
-                </div>
+                ))}
               </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="dashboard-cards">
+          <div className="card card-full">
+            <div className="card-header">
+              <h3>Grade Breakdown</h3>
+            </div>
+            <div className="card-content">
+              {grades.length ? (
+                <div className="data-list">
+                  {grades.map((gradeItem) => (
+                    <div className="data-item" key={`${gradeItem.course_code}-${gradeItem.course_title}`}>
+                      <div>
+                        <h4>{gradeItem.course_title} ({gradeItem.course_code})</h4>
+                        <p>{gradeItem.assignment_count} graded tasks</p>
+                      </div>
+                      <span className="data-meta">{gradeItem.grade === 'N/A' ? 'N/A' : `${gradeItem.grade}%`}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="muted-text">No grade data yet. Grades appear when submissions are evaluated.</p>
+              )}
             </div>
           </div>
         </div>
@@ -654,150 +896,153 @@ const renderActionBanner = () => {
     </React.Fragment>
   );
 
-  const renderAccountSection = () => (
-    <React.Fragment>
-      <div className="dashboard-section">
-        <h2 className="section-title">Account Information</h2>
-        
-        <div className="dashboard-cards">
-          <div className="card">
-            <div className="card-header">
-              <h3>Profile Information</h3>
-            </div>
-            <div className="card-content">
-              <div className="profile-info">
-                <div className="profile-avatar">
-                  <div className="avatar-placeholder">JS</div>
-                </div>
-                <div className="profile-details">
-                  <div className="profile-name">John Student</div>
-                  <div className="profile-email">john.student@example.com</div>
-                  <div className="profile-school">Westfield High School</div>
-                </div>
+  const renderAccountSection = () => {
+    const paymentMessage = student?.sign_up_status === 'payment_pending'
+      ? 'Your profile is saved and ready. You can still update any detail before completing Stripe checkout.'
+      : student?.sign_up_status === 'paid' || student?.sign_up_status === 'active'
+        ? 'Your enrollment payment has been completed and your account is unlocked.'
+        : 'Your profile details are saved and will be used throughout your onboarding journey.';
+
+    return (
+      <React.Fragment>
+        <div className="dashboard-section">
+          <h2 className="section-title">Account Information</h2>
+
+          <div className="dashboard-cards">
+            <div className="card">
+              <div className="card-header">
+                <h3>Profile Information</h3>
               </div>
-              <div className="profile-actions">
-                <button className="card-button">Edit Profile</button>
-              </div>
-            </div>
-          </div>
-          
-          <div className="card">
-            <div className="card-header">
-              <h3>Achievements & Rewards</h3>
-            </div>
-            <div className="card-content">
-              <div className="achievements">
-                <div className="badge">
-                  <div className="badge-icon">🏆</div>
-                  <div className="badge-name">Top Performer</div>
-                </div>
-                <div className="badge-details">
-                  <div className="achievement-desc">Scored 95%+ in all math tests</div>
-                </div>
-                <div className="badge">
-                  <div className="badge-icon">⭐</div>
-                  <div className="badge-name">Perfect Attendance</div>
-                </div>
-                <div className="badge">
-                  <div className="badge-icon">📚</div>
-                  <div className="badge-name">Bookworm</div>
-                </div>
-                <div className="badge">
-                  <div className="badge-icon">🎯</div>
-                  <div className="badge-name">Goal Achiever</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-        
-        <div className="dashboard-cards">
-          <div className="card">
-            <div className="card-header">
-              <h3>Referral Program</h3>
-            </div>
-            <div className="card-content">
-              <div className="referral-info">
-                <p>Invite friends to join EduCatta and earn rewards!</p>
-                <div className="referral-link">
-                  <input type="text" value="https://educatta.com/ref/johnstudent  " readOnly />
-                  <button className="card-button">Copy</button>
-                </div>
-                <div className="referral-stats">
-                  <div className="stat">
-                    <div className="stat-value">3</div>
-                    <div className="stat-label">Friends Referred</div>
-                  </div>
-                  <div className="stat">
-                    <div className="stat-value">$30</div>
-                    <div className="stat-label">Rewards Earned</div>
+              <div className="card-content">
+                <div className="profile-info">
+                  <div className="profile-avatar">{displayInitials}</div>
+                  <div className="profile-details">
+                    <div className="profile-name">{displayName}</div>
+                    <div className="profile-email">{formatDetail(student?.email || user?.email)}</div>
+                    <div className="profile-school">Status: {formatStatus(student?.sign_up_status)}</div>
                   </div>
                 </div>
-              </div>
-            </div>
-          </div>
-        </div>
-        
-        <div className="dashboard-cards">
-          <div className="card">
-            <div className="card-header">
-              <h3>Payment Details</h3>
-            </div>
-            <div className="card-content">
-              <div className="payment-info">
-                <div className="payment-method">
-                  <div className="payment-icon">💳</div>
-                  <div className="payment-details">
-                    <div className="payment-type">Credit Card</div>
-                    <div className="payment-number">**** **** **** 1234</div>
+                <div className="account-grid">
+                  <div className="account-detail">
+                    <span className="account-label">Student ID</span>
+                    <strong className="account-value">{formatDetail(student?.student_id)}</strong>
+                  </div>
+                  <div className="account-detail">
+                    <span className="account-label">Academic average</span>
+                    <strong className="account-value">{formatDetail(student?.academic_average)}</strong>
+                  </div>
+                  <div className="account-detail account-detail-wide">
+                    <span className="account-label">Home address</span>
+                    <strong className="account-value">{formatDetail(student?.home_address)}</strong>
+                  </div>
+                  <div className="account-detail account-detail-wide">
+                    <span className="account-label">Subjects</span>
+                    <strong className="account-value">{formatDetail(student?.subjects)}</strong>
+                  </div>
+                  <div className="account-detail account-detail-wide">
+                    <span className="account-label">Availability</span>
+                    <strong className="account-value">{formatDetail(student?.availability_days)}</strong>
                   </div>
                 </div>
-                <div className="payment-plan">
-                  <div className="plan-name">Premium Plan</div>
-                  <div className="plan-price">$49.99/month</div>
+                <div className="profile-actions">
+                  <button className="card-button" onClick={() => navigate('/student/complete-profile')}>
+                    Review or edit profile
+                  </button>
                 </div>
               </div>
-              <div className="payment-actions">
-                <button className="card-button">Update Payment</button>
+            </div>
+
+            <div className="card">
+              <div className="card-header">
+                <h3>Parent / Guardian Details</h3>
               </div>
-            </div>
-          </div>
-        </div>
-        
-        <div className="dashboard-cards">
-          <div className="card">
-            <div className="card-header">
-              <h3>Help & Support</h3>
-            </div>
-            <div className="card-content">
-              <div className="help-options">
-                <div className="help-option">
-                  <div className="help-icon">❓</div>
-                  <div className="help-title">FAQs</div>
-                  <div className="help-desc">Find answers to common questions</div>
-                </div>
-                <div className="help-option">
-                  <div className="help-icon">💬</div>
-                  <div className="help-title">Live Chat</div>
-                  <div className="help-desc">Chat with our support team</div>
-                </div>
-                <div className="help-option">
-                  <div className="help-icon">📧</div>
-                  <div className="help-title">Email Support</div>
-                  <div className="help-desc">Send us a message</div>
-                </div>
-                <div className="help-option">
-                  <div className="help-icon">📞</div>
-                  <div className="help-title">Call Us</div>
-                  <div className="help-desc">1-800-EDUCATTA</div>
+              <div className="card-content">
+                <div className="account-grid">
+                  <div className="account-detail">
+                    <span className="account-label">Parent or guardian</span>
+                    <strong className="account-value">{formatDetail(student?.parent_name)}</strong>
+                  </div>
+                  <div className="account-detail">
+                    <span className="account-label">Phone</span>
+                    <strong className="account-value">{formatDetail(student?.parent_phone)}</strong>
+                  </div>
+                  <div className="account-detail account-detail-wide">
+                    <span className="account-label">Email</span>
+                    <strong className="account-value">{formatDetail(student?.parent_email)}</strong>
+                  </div>
+                  <div className="account-detail account-detail-wide">
+                    <span className="account-label">Languages spoken</span>
+                    <strong className="account-value">{formatDetail(student?.languages_spoken)}</strong>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
+
+          <div className="dashboard-cards">
+            <div className="card">
+              <div className="card-header">
+                <h3>Enrollment & Payment</h3>
+              </div>
+              <div className="card-content">
+                <div className="payment-info payment-info-stack">
+                  <div className="payment-method">
+                    <div className="payment-icon">💳</div>
+                    <div className="payment-details">
+                      <div className="payment-type">{formatStatus(student?.sign_up_status)}</div>
+                      <div className="payment-number">{paymentMessage}</div>
+                    </div>
+                  </div>
+                </div>
+                <div className="profile-actions">
+                  <button className="card-button" onClick={() => navigate('/student/complete-profile')}>
+                    Update profile details
+                  </button>
+                  {student?.sign_up_status === 'payment_pending' ? (
+                    <button className="card-button" onClick={() => navigate('/student/payment')}>
+                      Continue to payment
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="dashboard-cards">
+            <div className="card">
+              <div className="card-header">
+                <h3>Help & Support</h3>
+              </div>
+              <div className="card-content">
+                <div className="help-options">
+                  <div className="help-option">
+                    <div className="help-icon">❓</div>
+                    <div className="help-title">FAQs</div>
+                    <div className="help-desc">Find answers to common questions</div>
+                  </div>
+                  <div className="help-option">
+                    <div className="help-icon">💬</div>
+                    <div className="help-title">Live Chat</div>
+                    <div className="help-desc">Chat with our support team</div>
+                  </div>
+                  <div className="help-option">
+                    <div className="help-icon">📧</div>
+                    <div className="help-title">Email Support</div>
+                    <div className="help-desc">Send us a message</div>
+                  </div>
+                  <div className="help-option">
+                    <div className="help-icon">📞</div>
+                    <div className="help-title">Call Us</div>
+                    <div className="help-desc">1-800-EDUCATTA</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
-    </React.Fragment>
-  );
+      </React.Fragment>
+    );
+  };
 
   const renderActiveSection = () => {
     switch (activeSection) {
@@ -817,7 +1062,6 @@ const renderActionBanner = () => {
   if (loading) {
     return (
       <div className="student-dashboard">
-        <Sidebar />
         <div className="dashboard-content">
           <div className="loading-container">
             <div className="loading-spinner"></div>
@@ -831,7 +1075,6 @@ const renderActionBanner = () => {
   if (error) {
     return (
       <div className="student-dashboard">
-        <Sidebar />
         <div className="dashboard-content">
           <div className="error-container">
             <h2>Error</h2>
@@ -845,24 +1088,26 @@ const renderActionBanner = () => {
 
   return (
     <div className="student-dashboard">
-      <Sidebar />
       <div className="dashboard-content">
         <div className="dashboard-header">
-          <h1>Student Dashboard</h1>
+          <div className="dashboard-title-group">
+            <h1>Student Dashboard</h1>
+            <p>Track onboarding, payments, classes, and progress in one place.</p>
+          </div>
           <div className="header-actions">
             <div className="notification-icon">
               <span>🔔</span>
-              <span className="notification-badge">3</span>
+              {unreadNotificationsCount > 0 ? <span className="notification-badge">{unreadNotificationsCount}</span> : null}
             </div>
             <div className="user-menu">
-              <div className="user-avatar">JS</div>
+              <div className="user-avatar">{displayInitials}</div>
             </div>
           </div>
         </div>
         
         {/* Use the new consolidated banner function here */}
-        {renderActionBanner()}
-      {!renderActionBanner() && (
+        {actionBanner}
+      {!actionBanner && (
         <div className="dashboard-section">
           <h2 className="section-title">Welcome to EduCatta</h2>
           
@@ -890,6 +1135,14 @@ const renderActionBanner = () => {
                       Start Learning
                     </button>
                   )}
+                  {student.sign_up_status === 'payment_pending' && (
+                    <button
+                      className="card-button"
+                      onClick={() => navigate('/student/payment')}
+                    >
+                      Complete Payment
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -900,24 +1153,22 @@ const renderActionBanner = () => {
               </div>
               <div className="card-content">
                 <div className="quick-links">
-                  {student.sign_up_status === 'active' && (
-                    <>
-                      <a href="/student/learning" className="quick-link">
-                        <span className="quick-link-icon">📚</span>
-                        <span className="quick-link-text">Learning Management</span>
-                      </a>
-                      <a href="/student/tutoring" className="quick-link">
-                        <span className="quick-link-icon">📊</span>
-                        <span className="quick-link-text">Tutoring Data</span>
-                      </a>
-                    </>
-                  )}
-                  {student.sign_up_status === 'pending' && (
-                    <a href="/student/book-interview" className="quick-link">
-                      <span className="quick-link-icon">🗓️</span>
-                      <span className="quick-link-text">Book Interview</span>
-                    </a>
-                  )}
+                  <button className="quick-link" onClick={() => navigate('/student/account')}>
+                    <span className="quick-link-icon">👤</span>
+                    <span className="quick-link-text">Account Information</span>
+                  </button>
+                  <button className="quick-link" onClick={() => navigate('/student/complete-profile')}>
+                    <span className="quick-link-icon">📝</span>
+                    <span className="quick-link-text">Edit Profile</span>
+                  </button>
+                  <button className="quick-link" onClick={() => navigate('/student/learning')}>
+                    <span className="quick-link-icon">📚</span>
+                    <span className="quick-link-text">Learning Management</span>
+                  </button>
+                  <button className="quick-link" onClick={() => navigate('/student/tutoring')}>
+                    <span className="quick-link-icon">📊</span>
+                    <span className="quick-link-text">Tutoring Data</span>
+                  </button>
                 </div>
               </div>
             </div>

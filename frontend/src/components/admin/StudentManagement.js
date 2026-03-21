@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import api from '../../services/api';
 import '../styles/StudentManagement.css';
 
@@ -14,6 +15,7 @@ const StudentManagement = () => {
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [showStatusModal, setShowStatusModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [detailsTab, setDetailsTab] = useState('personal');
   
   // State for pagination and filtering
   const [pagination, setPagination] = useState({ page: 1, limit: 10, pages: 0, total: 0 });
@@ -47,6 +49,15 @@ const StudentManagement = () => {
     fetchStudents();
   }, [fetchStudents]);
 
+  useEffect(() => {
+    const hasOpenModal = showDetailsModal || showStatusModal || showDeleteModal;
+    document.body.style.overflow = hasOpenModal ? 'hidden' : '';
+
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [showDetailsModal, showStatusModal, showDeleteModal]);
+
   // Event Handlers
   const handleSearch = (e) => {
     setSearchTerm(e.target.value);
@@ -76,6 +87,7 @@ const StudentManagement = () => {
       const response = await api.get(`/admin/students/${studentId}`);
       console.log('API Response for student details:', response.data); // Log the successful response
       setSelectedStudent(response.data);
+      setDetailsTab('personal');
       setShowDetailsModal(true);
     } catch (error) {
       // This is the important part for debugging
@@ -267,32 +279,51 @@ const StudentManagement = () => {
     } = selectedStudent.parent_details;
 
     return (
-      <div className="info-grid">
-        <div className="info-item">
-          <div className="info-icon">
+      <div className="details-panel">
+        <div className="details-section-heading">
+          <h4>Parent / Guardian</h4>
+          <p>Primary family contact details associated with this student.</p>
+        </div>
+        <div className="highlight-card">
+          <div className="highlight-card-icon">
             <i className="material-icons">family_restroom</i>
           </div>
-          <div className="info-details">
-            <div className="info-label">Parent/Guardian Name</div>
-            <div className="info-value">{full_name || 'N/A'}</div>
+          <div className="highlight-card-content">
+            <span className="highlight-card-label">Primary Contact</span>
+            <h5>{full_name || 'N/A'}</h5>
+            <div className="highlight-card-meta">
+              <span>{phone_number || 'No phone listed'}</span>
+              <span>{email_address || 'No email listed'}</span>
+            </div>
           </div>
         </div>
-        <div className="info-item">
-          <div className="info-icon">
-            <i className="material-icons">phone</i>
+        <div className="info-grid">
+          <div className="info-item">
+            <div className="info-icon">
+              <i className="material-icons">family_restroom</i>
+            </div>
+            <div className="info-details">
+              <div className="info-label">Parent/Guardian Name</div>
+              <div className="info-value">{full_name || 'N/A'}</div>
+            </div>
           </div>
-          <div className="info-details">
-            <div className="info-label">Parent Phone</div>
-            <div className="info-value">{phone_number || 'N/A'}</div>
+          <div className="info-item">
+            <div className="info-icon">
+              <i className="material-icons">phone</i>
+            </div>
+            <div className="info-details">
+              <div className="info-label">Parent Phone</div>
+              <div className="info-value">{phone_number || 'N/A'}</div>
+            </div>
           </div>
-        </div>
-        <div className="info-item">
-          <div className="info-icon">
-            <i className="material-icons">email</i>
-          </div>
-          <div className="info-details">
-            <div className="info-label">Parent Email</div>
-            <div className="info-value">{email_address || 'N/A'}</div>
+          <div className="info-item">
+            <div className="info-icon">
+              <i className="material-icons">email</i>
+            </div>
+            <div className="info-details">
+              <div className="info-label">Parent Email</div>
+              <div className="info-value">{email_address || 'N/A'}</div>
+            </div>
           </div>
         </div>
       </div>
@@ -328,12 +359,18 @@ const StudentManagement = () => {
     return (
       <div className="interviews-container">
         {selectedStudent.interviews && selectedStudent.interviews.length > 0 ? (
-          <div className="interview-list">
+          <div className="interview-timeline">
             {selectedStudent.interviews.map((interview, index) => (
-              <div key={index} className="interview-card">
-                <div className="interview-date">
-                  <i className="material-icons">event</i>
-                  {formatDate(interview.start_time)}
+              <div key={index} className="interview-card timeline-card">
+                <div className="timeline-dot" />
+                <div className="timeline-content">
+                  <div className="interview-date">
+                    <i className="material-icons">event</i>
+                    {formatDate(interview.start_time)}
+                  </div>
+                  <div className="timeline-subtext">
+                    {interview.start_time ? new Date(interview.start_time).toLocaleTimeString() : 'Time unavailable'}
+                  </div>
                 </div>
                 <div className="interview-status">
                   <span className={`status-badge ${interview.status}`}>
@@ -359,18 +396,19 @@ const StudentManagement = () => {
     return (
       <div className="enrollments-container">
         {selectedStudent.enrollments && selectedStudent.enrollments.length > 0 ? (
-          <div className="enrollment-list">
+          <div className="enrollment-list enrollment-grid">
             {selectedStudent.enrollments.map((enrollment, index) => (
               <div key={index} className="enrollment-card">
-                <div className="enrollment-title">
-                  <i className="material-icons">school</i>
-                  {enrollment.course_title}
-                </div>
-                <div className="enrollment-code">
-                  {enrollment.course_code}
+                <div className="enrollment-card-top">
+                  <div className="enrollment-title">
+                    <i className="material-icons">school</i>
+                    {enrollment.course_title}
+                  </div>
+                  <span className="course-code-pill">{enrollment.course_code}</span>
                 </div>
                 <div className="enrollment-grade">
-                  Grade: {enrollment.grade || 'N/A'}
+                  <span>Grade</span>
+                  <strong>{enrollment.grade || 'N/A'}</strong>
                 </div>
               </div>
             ))}
@@ -381,6 +419,95 @@ const StudentManagement = () => {
             <p>No course enrollments</p>
           </div>
         )}
+      </div>
+    );
+  };
+
+  const renderDetailsTabContent = () => {
+    switch (detailsTab) {
+      case 'personal':
+        return (
+          <div className="details-panel">
+            <div className="details-section-heading">
+              <h4>Personal Information</h4>
+              <p>Core student identity and account details.</p>
+            </div>
+            {renderPersonalInfo()}
+          </div>
+        );
+      case 'parent':
+        return selectedStudent?.parent_details ? renderParentInfo() : (
+          <div className="details-panel">
+            <div className="details-section-heading">
+              <h4>Parent / Guardian</h4>
+              <p>Family contact information for communication and support.</p>
+            </div>
+            <div className="empty-state">
+              <i className="material-icons">family_restroom</i>
+              <p>No parent details available</p>
+            </div>
+          </div>
+        );
+      case 'subjects':
+        return (
+          <div className="details-panel">
+            <div className="details-section-heading">
+              <h4>Subjects</h4>
+              <p>Subjects the student is currently interested in or enrolled for.</p>
+            </div>
+            {renderSubjects()}
+          </div>
+        );
+      case 'interviews':
+        return (
+          <div className="details-panel">
+            <div className="details-section-heading">
+              <h4>Interview History</h4>
+              <p>Scheduled and completed interview activity.</p>
+            </div>
+            {renderInterviews()}
+          </div>
+        );
+      case 'enrollments':
+        return (
+          <div className="details-panel">
+            <div className="details-section-heading">
+              <h4>Course Enrollments</h4>
+              <p>Courses and grade information linked to this student.</p>
+            </div>
+            {renderEnrollments()}
+          </div>
+        );
+      default:
+        return renderPersonalInfo();
+    }
+  };
+
+  const renderStudentOverview = () => {
+    if (!selectedStudent) return null;
+
+    const subjectCount = selectedStudent.subjects?.length || 0;
+    const interviewCount = selectedStudent.interviews?.length || 0;
+    const enrollmentCount = selectedStudent.enrollments?.length || 0;
+
+    return (
+      <div className="student-overview-grid">
+        <div className="overview-card">
+          <span className="overview-label">Student ID</span>
+          <span className="overview-value">{selectedStudent.student_id || 'N/A'}</span>
+        </div>
+        <div className="overview-card">
+          <span className="overview-label">Subjects</span>
+          <span className="overview-value">{subjectCount}</span>
+        </div>
+        <div className="overview-card">
+          <span className="overview-label">Interviews</span>
+          <span className="overview-value">{interviewCount}</span>
+        </div>
+        <div className="overview-card">
+          <span className="overview-label">Enrollments</span>
+          <span className="overview-value">{enrollmentCount}</span>
+        </div>
       </div>
     );
   };
@@ -516,17 +643,17 @@ const StudentManagement = () => {
       )}
 
       {/* Student Details Modal */}
-      {showDetailsModal && selectedStudent && (
-        <div className="modal-overlay">
-          <div className="modal-content student-details-modal">
-            <div className="modal-header">
+      {showDetailsModal && selectedStudent && createPortal(
+        <div className="student-modal-overlay" onClick={() => setShowDetailsModal(false)}>
+          <div className="student-modal-content student-details-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="student-modal-header">
               <h3>Student Details</h3>
-              <button className="modal-close" onClick={() => setShowDetailsModal(false)}>
+              <button className="student-modal-close" onClick={() => setShowDetailsModal(false)}>
                 <i className="material-icons">close</i>
               </button>
             </div>
             
-            <div className="modal-body">
+            <div className="student-modal-body">
               <div className="student-header">
                 <div className="student-avatar">
                   <div className="avatar-circle">
@@ -536,6 +663,7 @@ const StudentManagement = () => {
                 </div>
                 <div className="student-info">
                   <h3>{selectedStudent.first_name} {selectedStudent.last_name}</h3>
+                  <p className="student-subtitle">{selectedStudent.email}</p>
                   <div className="student-meta">
                     <span className={`status-badge ${selectedStudent.sign_up_status}`}>
                       {selectedStudent.sign_up_status}
@@ -547,59 +675,67 @@ const StudentManagement = () => {
                 </div>
               </div>
 
+              {renderStudentOverview()}
+
               <div className="student-tabs">
                 <button 
-                  className={`tab-button active`}
+                  className={`tab-button ${detailsTab === 'personal' ? 'active' : ''}`}
+                  onClick={() => setDetailsTab('personal')}
                 >
                   Personal
                 </button>
                 <button 
-                  className={`tab-button`}
+                  className={`tab-button ${detailsTab === 'parent' ? 'active' : ''}`}
+                  onClick={() => setDetailsTab('parent')}
                 >
                   Parent
                 </button>
                 <button 
-                  className={`tab-button`}
+                  className={`tab-button ${detailsTab === 'subjects' ? 'active' : ''}`}
+                  onClick={() => setDetailsTab('subjects')}
                 >
                   Subjects
                 </button>
                 <button 
-                  className={`tab-button`}
+                  className={`tab-button ${detailsTab === 'interviews' ? 'active' : ''}`}
+                  onClick={() => setDetailsTab('interviews')}
                 >
                   Interviews
                 </button>
                 <button 
-                  className={`tab-button`}
+                  className={`tab-button ${detailsTab === 'enrollments' ? 'active' : ''}`}
+                  onClick={() => setDetailsTab('enrollments')}
                 >
                   Enrollments
                 </button>
               </div>
 
-              <div className="tab-content">
-                {renderPersonalInfo()}
+              <div className="student-tab-content">
+                {renderDetailsTabContent()}
               </div>
             </div>
             
-            <div className="modal-footer">
+            <div className="student-modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowDetailsModal(false)}>Close</button>
               <button className="btn btn-primary" onClick={handleUpdateStatus}>Update Status</button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Update Status Modal */}
-      {showStatusModal && selectedStudent && (
-        <div className="modal-overlay">
-          <div className="modal-content">
-            <div className="modal-header">
+      {showStatusModal && selectedStudent && createPortal(
+        <div className="student-modal-overlay" onClick={() => setShowStatusModal(false)}>
+          <div className="student-modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="student-modal-header">
               <h3>Update Student Status</h3>
-              <button className="modal-close" onClick={() => setShowStatusModal(false)}>
+              <button className="student-modal-close" onClick={() => setShowStatusModal(false)}>
                 <i className="material-icons">close</i>
               </button>
             </div>
             
-            <div className="modal-body">
+            <div className="student-modal-body">
               <div className="form-group">
                 <label htmlFor="sign_up_status">Sign-up Status</label>
                 <select
@@ -649,7 +785,7 @@ const StudentManagement = () => {
               </div>
             </div>
             
-            <div className="modal-footer">
+            <div className="student-modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowStatusModal(false)}>Cancel</button>
               <button 
                 className="btn btn-primary" 
@@ -660,21 +796,22 @@ const StudentManagement = () => {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Delete Confirmation Modal */}
-      {showDeleteModal && selectedStudent && (
-        <div className="modal-overlay">
-          <div className="modal-content">
-            <div className="modal-header">
+      {showDeleteModal && selectedStudent && createPortal(
+        <div className="student-modal-overlay" onClick={() => setShowDeleteModal(false)}>
+          <div className="student-modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="student-modal-header">
               <h3>Confirm Delete</h3>
-              <button className="modal-close" onClick={() => setShowDeleteModal(false)}>
+              <button className="student-modal-close" onClick={() => setShowDeleteModal(false)}>
                 <i className="material-icons">close</i>
               </button>
             </div>
             
-            <div className="modal-body">
+            <div className="student-modal-body">
               <div className="delete-confirmation">
                 <i className="material-icons">warning</i>
                 <p>Are you sure you want to delete {selectedStudent.first_name} {selectedStudent.last_name}?</p>
@@ -682,7 +819,7 @@ const StudentManagement = () => {
               </div>
             </div>
             
-            <div className="modal-footer">
+            <div className="student-modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowDeleteModal(false)}>Cancel</button>
               <button 
                 className="btn btn-danger" 
@@ -693,7 +830,8 @@ const StudentManagement = () => {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

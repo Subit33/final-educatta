@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useSiteSettings } from '../../context/SiteSettingsContext';
 import EducattaLogo from '../layout/EducattaLogo';
 import './Sidebar.css';
 
@@ -8,6 +9,7 @@ const StudentSidebar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { logout, user } = useAuth();
+  const { siteName } = useSiteSettings();
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
 
@@ -19,6 +21,10 @@ const StudentSidebar = () => {
   };
 
   const studentStatus = getStudentStatus();
+  const firstName = user?.first_name || user?.name?.split(' ')?.[0] || 'Student';
+  const lastName = user?.last_name || user?.name?.split(' ')?.slice(1).join(' ') || '';
+  const displayName = `${firstName} ${lastName}`.trim();
+  const displayInitials = `${firstName.charAt(0)}${lastName ? lastName.charAt(0) : ''}`.toUpperCase() || 'ST';
 
   const getMenuItems = () => {
     if (!user) return [];
@@ -135,7 +141,7 @@ const StudentSidebar = () => {
       <div className="sidebar-header">
         <div className="logo-container">
           <EducattaLogo size={isCollapsed ? 'small' : 'medium'} />
-          {!isCollapsed && <span className="logo-text">EduCatta</span>}
+          {!isCollapsed && <span className="logo-text">{siteName}</span>}
         </div>
         <button className="toggle-btn" onClick={toggleSidebar} aria-label="Toggle Sidebar">
           <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
@@ -165,10 +171,10 @@ const StudentSidebar = () => {
         {!isCollapsed && (
           <div className="user-profile">
             <div className="user-avatar">
-              {user ? `${user.first_name.charAt(0)}${user.last_name.charAt(0)}` : 'U'}
+              {displayInitials}
             </div>
             <div className="user-info">
-              <p className="user-name">{user ? `${user.first_name} ${user.last_name}` : 'User'}</p>
+              <p className="user-name">{displayName}</p>
               <p className="user-role">{user ? user.role : 'Guest'}</p>
             </div>
           </div>
@@ -186,14 +192,15 @@ const StudentSidebar = () => {
         <div className="modal-overlay">
           <div className="modal">
             <div className="modal-header">
-              <h3>Confirm Logout</h3>
+              <div className="modal-icon">!</div>
+              <h3>Log out now?</h3>
             </div>
             <div className="modal-body">
-              <p>Are you sure you want to logout?</p>
+              <p>You will be signed out of your current session and returned to the login screen.</p>
             </div>
             <div className="modal-footer">
-              <button className="btn btn-secondary" onClick={cancelLogout}>Cancel</button>
-              <button className="btn btn-primary" onClick={confirmLogout}>Logout</button>
+              <button className="btn btn-secondary" onClick={cancelLogout}>Stay logged in</button>
+              <button className="btn btn-primary" onClick={confirmLogout}>Yes, log out</button>
             </div>
           </div>
         </div>

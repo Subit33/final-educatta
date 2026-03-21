@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import '../styles/CourseManagement.css';
 
+const SUPPORTED_CURRENCIES = ['AUD', 'USD', 'EUR', 'GBP', 'NZD', 'CAD'];
+
 const CourseManagement = () => {
   // State for courses
   const [courses, setCourses] = useState([]);
@@ -19,6 +21,9 @@ const CourseManagement = () => {
   const [showEditForm, setShowEditForm] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState(null);
+  const [pricingByOffering, setPricingByOffering] = useState({});
+  const [bulkPricing, setBulkPricing] = useState({ enrollment_fee: '', currency: 'AUD' });
+  const [pricingSaving, setPricingSaving] = useState(false);
 
   // State for form error messages
   const [formError, setFormError] = useState('');
@@ -37,6 +42,31 @@ const CourseManagement = () => {
   const formatLevelDisplay = (level) => {
     if (!level) return 'N/A';
     return level.replace('year-', 'Year ');
+  };
+
+  const formatMoneyDisplay = (amount, currency) => {
+    const numeric = Number(amount);
+    if (!Number.isFinite(numeric)) {
+      return 'Not set';
+    }
+
+    return `${currency || 'AUD'} ${numeric.toFixed(2)}`;
+  };
+
+  const initializePricingState = (course) => {
+    const nextPricingByOffering = {};
+
+    (course.classes || []).forEach((classItem) => {
+      nextPricingByOffering[classItem.id] = {
+        enrollment_fee: classItem.enrollment_fee === null || classItem.enrollment_fee === undefined
+          ? ''
+          : String(classItem.enrollment_fee),
+        currency: (classItem.currency || 'AUD').toUpperCase()
+      };
+    });
+
+    setPricingByOffering(nextPricingByOffering);
+    setBulkPricing({ enrollment_fee: '', currency: 'AUD' });
   };
 
   // Fetch courses
@@ -168,6 +198,7 @@ const CourseManagement = () => {
       const fullCourse = response.data;
       
       setSelectedCourse(fullCourse);
+      initializePricingState(fullCourse);
       setShowViewModal(true);
     } catch (error) {
       console.error('Error fetching course details:', error);
@@ -186,8 +217,119 @@ const CourseManagement = () => {
       syllabus_url: ''
     });
     setSelectedCourse(null);
+    setPricingByOffering({});
+    setBulkPricing({ enrollment_fee: '', currency: 'AUD' });
     // Clear any errors when resetting form
     setFormError('');
+  };
+
+  const handleOfferingPricingInputChange = (offeringId, field, value) => {
+    setPricingByOffering((prev) => ({
+      ...prev,
+      [offeringId]: {
+        ...(prev[offeringId] || { enrollment_fee: '', currency: 'AUD' }),
+        [field]: value
+      }
+    }));
+    if (formError) setFormError('');
+  };
+
+  const validatePricingDraft = ({ enrollment_fee, currency }) => {
+    const amount = Number(enrollment_fee);
+
+    if (!Number.isFinite(amount)) {
+      return { valid: false, message: 'Enrollment fee must be a valid number' };
+    }
+
+    const roundedAmount = Math.round(amount * 100) / 100;
+
+    if (roundedAmount <= 0) {
+      return { valid: false, message: 'Enrollment fee must be greater than 0' };
+    }
+
+    if (roundedAmount > 100000) {
+      return { valid: false, message: 'Enrollment fee must be less than or equal to 100000' };
+    }
+
+    if (!SUPPORTED_CURRENCIES.includes((currency || '').toUpperCase())) {
+      return { valid: false, message: 'Please choose a supported currency' };
+    }
+
+    return {
+      valid: true,
+      amount: roundedAmount,
+      currency: currency.toUpperCase()
+    };
+  };
+
+  const handleSaveOfferingPricing = async (offeringId) => {
+    if (!selectedCourse) return;
+
+    const draft = pricingByOffering[offeringId] || { enrollment_fee: '', currency: 'AUD' };
+    const validation = validatePricingDraft(draft);
+
+    if (!validation.valid) {
+      setFormError(validation.message);
+      return;
+    }
+
+    try {
+      setPricingSaving(true);
+      await api.put(`/admin/courses/${selectedCourse.id}/offerings/${offeringId}/pricing`, {
+        enrollment_fee: validation.amount,
+        currency: validation.currency
+      });
+
+      const refreshed = await api.get(`/admin/courses/${selectedCourse.id}`);
+      const refreshedCourse = refreshed.data;
+      setSelectedCourse(refreshedCourse);
+      initializePricingState(refreshedCourse);
+      fetchCourses();
+      setFormError('Class pricing updated successfully');
+      setTimeout(() => setFormError(''), 3000);
+    } catch (error) {
+      const errorMessage = error.response?.data?.message || error.message || 'Unknown error occurred';
+      setFormError(`Error updating class pricing: ${errorMessage}`);
+    } finally {
+      setPricingSaving(false);
+    }
+  };
+
+  const handleApplyBulkPricing = async () => {
+    if (!selectedCourse) return;
+
+    const validation = validatePricingDraft(bulkPricing);
+    if (!validation.valid) {
+      setFormError(validation.message);
+      return;
+    }
+
+    const shouldProceed = window.confirm(
+      'Apply this pricing to all planned and active classes for this course?'
+    );
+    if (!shouldProceed) return;
+
+    try {
+      setPricingSaving(true);
+      await api.put(`/admin/courses/${selectedCourse.id}/pricing`, {
+        enrollment_fee: validation.amount,
+        currency: validation.currency,
+        statuses: ['planned', 'active']
+      });
+
+      const refreshed = await api.get(`/admin/courses/${selectedCourse.id}`);
+      const refreshedCourse = refreshed.data;
+      setSelectedCourse(refreshedCourse);
+      initializePricingState(refreshedCourse);
+      fetchCourses();
+      setFormError('Bulk pricing updated successfully');
+      setTimeout(() => setFormError(''), 3000);
+    } catch (error) {
+      const errorMessage = error.response?.data?.message || error.message || 'Unknown error occurred';
+      setFormError(`Error applying bulk pricing: ${errorMessage}`);
+    } finally {
+      setPricingSaving(false);
+    }
   };
 
   const handleInputChange = (e) => {
@@ -228,7 +370,7 @@ const CourseManagement = () => {
                 <td>{course.code}</td>
                 <td>{course.title}</td>
                 <td>{formatLevelDisplay(course.level)}</td>
-                <td>{course.classes ? course.classes.length : 0}</td>
+                <td>{course.class_count ?? 0}</td>
                 <td className="action-buttons">
                   <button 
                     className="btn btn-sm btn-view" 
@@ -449,6 +591,45 @@ const renderCourseView = () => {
           {selectedCourse.classes && selectedCourse.classes.length > 0 && (
             <div className="view-section">
               <h4>Classes</h4>
+              <div className="course-pricing-bulk-panel">
+                <h5>Bulk Pricing for Planned/Active Classes</h5>
+                <p>
+                  Set one enrollment price and currency, then apply it to all planned and active classes in this course.
+                </p>
+                <div className="course-pricing-bulk-controls">
+                  <div className="form-group compact">
+                    <label>Enrollment Fee</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={bulkPricing.enrollment_fee}
+                      onChange={(e) => setBulkPricing((prev) => ({ ...prev, enrollment_fee: e.target.value }))}
+                      placeholder="199.00"
+                      disabled={pricingSaving}
+                    />
+                  </div>
+                  <div className="form-group compact">
+                    <label>Currency</label>
+                    <select
+                      value={bulkPricing.currency}
+                      onChange={(e) => setBulkPricing((prev) => ({ ...prev, currency: e.target.value }))}
+                      disabled={pricingSaving}
+                    >
+                      {SUPPORTED_CURRENCIES.map((currency) => (
+                        <option key={currency} value={currency}>{currency}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <button
+                    className="btn btn-primary bulk-pricing-btn"
+                    onClick={handleApplyBulkPricing}
+                    disabled={pricingSaving}
+                  >
+                    {pricingSaving ? 'Saving...' : 'Apply to Planned/Active Classes'}
+                  </button>
+                </div>
+              </div>
               <div className="classes-grid">
                 {selectedCourse.classes.map((classItem, classIndex) => (
                   <div key={classIndex} className="class-view-container">
@@ -510,6 +691,49 @@ const renderCourseView = () => {
                           {classItem.current_enrollment || 0}/{classItem.max_capacity}
                         </span>
                       </div>
+                      <div className="view-item full-width">
+                        <span className="view-label">Current Enrollment Price:</span>
+                        <span className="view-value">
+                          {formatMoneyDisplay(classItem.enrollment_fee, classItem.currency)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="class-pricing-editor">
+                      <h6>Update Class Pricing</h6>
+                      <div className="class-pricing-editor-controls">
+                        <div className="form-group compact">
+                          <label>Enrollment Fee</label>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={pricingByOffering[classItem.id]?.enrollment_fee ?? ''}
+                            onChange={(e) => handleOfferingPricingInputChange(classItem.id, 'enrollment_fee', e.target.value)}
+                            placeholder="199.00"
+                            disabled={pricingSaving}
+                          />
+                        </div>
+                        <div className="form-group compact">
+                          <label>Currency</label>
+                          <select
+                            value={pricingByOffering[classItem.id]?.currency ?? 'AUD'}
+                            onChange={(e) => handleOfferingPricingInputChange(classItem.id, 'currency', e.target.value)}
+                            disabled={pricingSaving}
+                          >
+                            {SUPPORTED_CURRENCIES.map((currency) => (
+                              <option key={currency} value={currency}>{currency}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <button
+                          className="btn btn-primary"
+                          onClick={() => handleSaveOfferingPricing(classItem.id)}
+                          disabled={pricingSaving}
+                        >
+                          {pricingSaving ? 'Saving...' : 'Save Price'}
+                        </button>
+                      </div>
                     </div>
 
                     {classItem.schedules && classItem.schedules.length > 0 && (
@@ -541,6 +765,19 @@ const renderCourseView = () => {
                     )}
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {(!selectedCourse.classes || selectedCourse.classes.length === 0) && (
+            <div className="view-section">
+              <h4>Pricing Setup</h4>
+              <div className="course-pricing-bulk-panel">
+                <h5>No classes created yet</h5>
+                <p>
+                  Pricing is set on classes (course offerings), not on the base course record.
+                  Create the first class in Class Management, then return here and use View to set or bulk update pricing.
+                </p>
               </div>
             </div>
           )}

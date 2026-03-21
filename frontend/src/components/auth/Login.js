@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useSiteSettings } from '../../context/SiteSettingsContext';
 import EducattaLogo from '../layout/EducattaLogo';
 import '../styles/Login.css';
 
@@ -14,6 +15,7 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const { login } = useAuth();
+  const { siteName, siteDescription } = useSiteSettings();
   const navigate = useNavigate();
 
   const handleChange = (e) => {
@@ -40,14 +42,57 @@ const Login = () => {
 
   return (
     <div className="login-container">
-      <div className="login-card">
-        <div className="login-header">
-          <EducattaLogo size="large" />
-          <h1>Welcome Back</h1>
-          <p>Sign in to continue to EduCatta</p>
+      <div className="login-background">
+        <span className="login-orb login-orb-one" />
+        <span className="login-orb login-orb-two" />
+        <span className="login-grid" />
+      </div>
+
+      <div className="login-shell">
+        <div className="login-showcase">
+          <div className="login-badge">Secure sign in</div>
+          <div className="login-brand">
+            <EducattaLogo size="large" />
+          </div>
+          <h1>Welcome back to your modern learning workspace</h1>
+          <p>
+            Sign in to continue managing courses, interviews, milestones, reports,
+            and everything you need inside {siteName}.
+          </p>
+
+          <div className="login-showcase-points">
+            <div className="showcase-item">
+              <span className="showcase-item-title">Unified workspace</span>
+              <span className="showcase-item-text">Everything you need in one polished dashboard.</span>
+            </div>
+            <div className="showcase-item">
+              <span className="showcase-item-title">Fast and focused</span>
+              <span className="showcase-item-text">Quick access to your tools, students, and courses.</span>
+            </div>
+            <div className="showcase-item">
+              <span className="showcase-item-title">Built for growth</span>
+              <span className="showcase-item-text">Designed to support both learners and educators.</span>
+            </div>
+          </div>
+
+          <div className="login-showcase-links">
+            <Link to="/register-choice">Create a new account</Link>
+            <Link to="/register">Go to registration</Link>
+          </div>
         </div>
-        
-        <form onSubmit={handleSubmit} className="login-form">
+
+        <div className="login-card">
+          <div className="login-header">
+            <div className="login-header-logo">
+              <EducattaLogo size="large" />
+            </div>
+            <div className="login-header-badge">Account access</div>
+            <h1>Welcome Back</h1>
+            <p>Sign in to continue to {siteName}</p>
+            {siteDescription ? <span className="login-header-subtitle">{siteDescription}</span> : null}
+          </div>
+          
+          <form onSubmit={handleSubmit} className="login-form">
           {error && (
             <div className="error-message">
               {error}
@@ -109,7 +154,7 @@ const Login = () => {
               <input type="checkbox" id="remember" />
               <label htmlFor="remember">Remember me</label>
             </div>
-            <a href="#" className="forgot-password">Forgot password?</a>
+            <Link to="/forgot-password" className="forgot-password">Forgot password?</Link>
           </div>
           
           <button type="submit" className="login-button" disabled={loading}>
@@ -119,10 +164,11 @@ const Login = () => {
               'Sign In'
             )}
           </button>
-        </form>
-        
-        <div className="login-footer">
-          <p>Don't have an account? <a href="/register">Sign up</a></p>
+          </form>
+          
+          <div className="login-footer">
+            <p>Don't have an account? <Link to="/register-choice">Sign up</Link></p>
+          </div>
         </div>
       </div>
     </div>

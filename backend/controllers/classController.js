@@ -1,6 +1,48 @@
 // controllers/classController.js
 const db = require('../config/db');
 
+const SUPPORTED_CURRENCIES = ['AUD', 'USD', 'EUR', 'GBP', 'NZD', 'CAD'];
+
+const parseNullableAmount = (value) => {
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
+
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) {
+    return null;
+  }
+
+  return Math.round(parsed * 100) / 100;
+};
+
+const validateClassPricing = (enrollmentFee, currency) => {
+  const amount = parseNullableAmount(enrollmentFee);
+  const normalizedCurrency = (currency || 'AUD').toString().trim().toUpperCase();
+
+  if (amount === null) {
+    return { valid: false, message: 'Enrollment fee must be a valid number' };
+  }
+
+  if (amount <= 0) {
+    return { valid: false, message: 'Enrollment fee must be greater than 0' };
+  }
+
+  if (amount > 100000) {
+    return { valid: false, message: 'Enrollment fee must be less than or equal to 100000' };
+  }
+
+  if (!SUPPORTED_CURRENCIES.includes(normalizedCurrency)) {
+    return { valid: false, message: `Currency must be one of: ${SUPPORTED_CURRENCIES.join(', ')}` };
+  }
+
+  return {
+    valid: true,
+    amount,
+    currency: normalizedCurrency
+  };
+};
+
 // Helper function to sanitize ID inputs
 const sanitizeId = (id) => {
   if (id === null || id === undefined || String(id).trim() === '') {
@@ -17,8 +59,9 @@ const getAllClasses = async (req, res) => {
     const offset = (page - 1) * limit;
 
     let query = `
-      SELECT co.id, co.academic_year, co.term, co.start_date, co.end_date, 
+            SELECT co.id, co.academic_year, co.term, co.start_date, co.end_date, 
              co.max_capacity, co.current_enrollment, co.status as class_status, co.campus, co.room_number,
+              co.enrollment_fee, co.currency,
              u.first_name || ' ' || u.last_name as teacher_name, t.teacher_id,
              c.code, c.title as course_title, c.level as course_level
       FROM public.course_offerings co
@@ -188,6 +231,8 @@ const createClass = async (req, res) => {
       end_date,
       campus = 'Bentley',
       max_capacity = 12,
+      enrollment_fee,
+      currency = 'AUD',
       schedules
     } = req.body;
     
@@ -211,6 +256,11 @@ const createClass = async (req, res) => {
     if (teacherCheckResult.rows.length === 0) {
       return res.status(404).json({ message: 'Teacher not found' });
     }
+
+    const pricingValidation = validateClassPricing(enrollment_fee, currency);
+    if (!pricingValidation.valid) {
+      return res.status(400).json({ message: pricingValidation.message });
+    }
     
     // Start transaction
     await db.query('BEGIN');
@@ -220,8 +270,8 @@ const createClass = async (req, res) => {
       const createClassQuery = `
         INSERT INTO public.course_offerings (
           course_id, teacher_id, academic_year, term, start_date, end_date, 
-          campus, max_capacity, status
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'planned') RETURNING *
+          campus, max_capacity, status, enrollment_fee, currency
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'planned', $9, $10) RETURNING *
       `;
       
       const classValues = [
@@ -232,7 +282,9 @@ const createClass = async (req, res) => {
         start_date, 
         end_date, 
         campus, 
-        max_capacity
+        max_capacity,
+        pricingValidation.amount,
+        pricingValidation.currency
       ];
       
       const classResult = await db.query(createClassQuery, classValues);
@@ -339,6 +391,8 @@ const updateClass = async (req, res) => {
       campus,
       max_capacity,
       status,
+      enrollment_fee,
+      currency,
       schedules
     } = req.body;
     
@@ -353,6 +407,14 @@ const updateClass = async (req, res) => {
     if (checkResult.rows.length === 0) {
       return res.status(404).json({ message: 'Class not found' });
     }
+
+    const currentClass = checkResult.rows[0];
+    const nextEnrollmentFee = enrollment_fee !== undefined ? enrollment_fee : currentClass.enrollment_fee;
+    const nextCurrency = currency !== undefined ? currency : (currentClass.currency || 'AUD');
+    const pricingValidation = validateClassPricing(nextEnrollmentFee, nextCurrency);
+    if (!pricingValidation.valid) {
+      return res.status(400).json({ message: pricingValidation.message });
+    }
     
     // Start transaction
     await db.query('BEGIN');
@@ -362,8 +424,8 @@ const updateClass = async (req, res) => {
       const updateQuery = `
         UPDATE public.course_offerings 
         SET teacher_id = $1, academic_year = $2, term = $3, start_date = $4, end_date = $5, 
-            campus = $6, max_capacity = $7, status = $8, updated_at = NOW()
-        WHERE id = $9 RETURNING *
+          campus = $6, max_capacity = $7, status = $8, enrollment_fee = $9, currency = $10, updated_at = NOW()
+        WHERE id = $11 RETURNING *
       `;
       
       const values = [
@@ -375,6 +437,8 @@ const updateClass = async (req, res) => {
         campus, 
         max_capacity,
         status,
+        pricingValidation.amount,
+        pricingValidation.currency,
         classId
       ];
       

@@ -2,11 +2,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  animation: logo-bounce 2.6s ease-in-out infinite;
+  transform-origin: center;
+  transition: transform 0.25s ease, filter 0.25s ease;
 }
 
 .educatta-logo svg {
   height: auto;
   width: auto;
+  animation: logo-pop 2.6s ease-in-out infinite;
+  transform-origin: center;
 }
 
 /* Size variations */
@@ -26,11 +31,57 @@
 }
 
 .educatta-logo:hover {
-  transform: scale(1.05);
+  transform: translateY(-2px) scale(1.06) rotate(-1.5deg);
 }
 
 .educatta-logo:hover svg {
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.1));
+  filter: drop-shadow(0 8px 14px rgba(29, 78, 216, 0.22));
+}
+
+@keyframes logo-bounce {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  20% {
+    transform: translateY(0) scale(1) rotate(0.8deg);
+  }
+  35% {
+    transform: translateY(-3px) scale(1.01);
+  }
+  45% {
+    transform: translateY(-1px) scale(1.01) rotate(-1deg);
+  }
+  55% {
+    transform: translateY(0) scale(0.995);
+  }
+  65% {
+    transform: translateY(0) scale(1) rotate(0.6deg);
+  }
+}
+
+@keyframes logo-pop {
+  0%,
+  100% {
+    filter: drop-shadow(0 2px 6px rgba(29, 78, 216, 0.08));
+  }
+  35% {
+    filter: drop-shadow(0 6px 13px rgba(29, 78, 216, 0.18));
+  }
+  55% {
+    filter: drop-shadow(0 3px 8px rgba(29, 78, 216, 0.12));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .educatta-logo,
+  .educatta-logo svg {
+    animation: none;
+  }
+
+  .educatta-logo:hover {
+    transform: scale(1.02);
+  }
 }
 
 /* For mobile responsiveness */

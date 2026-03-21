@@ -1,494 +1,504 @@
-/* Modern Material Design for StudentInterviewDetails */
-.interview-details-container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 24px;
-  font-family: 'Roboto', 'Helvetica', 'Arial', sans-serif;
-  color: #333;
+.student-interview-page {
+  min-height: 100vh;
+  padding: 4px;
+  background:
+    radial-gradient(circle at top right, rgba(59, 130, 246, 0.12), transparent 28%),
+    linear-gradient(180deg, #f7faff 0%, #eef4fb 100%);
 }
 
-.interview-details-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 32px;
-}
-
-.page-title {
-  font-size: 28px;
-  font-weight: 500;
-  color: #1976d2;
-  margin: 0;
-}
-
-.logout-button {
-  display: flex;
-  align-items: center;
-  background: none;
-  border: none;
-  padding: 8px 16px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 14px;
-  color: #555;
-  transition: all 0.2s ease;
-}
-
-.logout-button:hover {
-  background-color: rgba(0, 0, 0, 0.05);
-}
-
-.logout-icon {
-  margin-right: 8px;
-  font-size: 16px;
-}
-
-.interview-details-content {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-  margin-bottom: 32px;
-}
-
-.interview-card {
-  grid-column: 1;
-  grid-row: 1;
-}
-
-.calendar-card {
-  grid-column: 2;
-  grid-row: 1;
-}
-
-.tips-card {
-  grid-column: 1;
-  grid-row: 2;
-}
-
-.expectation-card {
-  grid-column: 2;
-  grid-row: 2;
-}
-
-.card {
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
-  overflow: hidden;
-  transition: box-shadow 0.3s ease;
-}
-
-.card:hover {
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
-}
-
-.card-header {
-  padding: 16px 24px;
-  border-bottom: 1px solid #f0f0f0;
-}
-
-.card-header h2 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 500;
-  color: #333;
-}
-
-.card-title {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.card-title h2 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 500;
-  color: #333;
-}
-
-.card-content {
-  padding: 24px;
-}
-
-.info-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 16px;
-}
-
-.info-item {
-  display: flex;
-  align-items: center;
-  padding: 16px;
-  border-radius: 8px;
-  background-color: #f8f9fa;
-  transition: all 0.2s ease;
-}
-
-.info-item:hover {
-  background-color: #f0f2f5;
-  transform: translateY(-2px);
-}
-
-.info-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background-color: #e3f2fd;
-  color: #1976d2;
-  margin-right: 16px;
-  font-size: 20px;
-}
-
-.info-text {
-  flex: 1;
-}
-
-.info-label {
-  font-size: 14px;
-  color: #666;
-  margin-bottom: 4px;
-}
-
-.info-value {
-  font-size: 16px;
-  font-weight: 500;
-  color: #333;
-}
-
-.status-badge {
-  padding: 4px 12px;
-  border-radius: 16px;
-  font-size: 12px;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.status-badge.scheduled {
-  background-color: #e8f5e9;
-  color: #2e7d32;
-}
-
-.calendar-container {
+.student-interview-shell {
   width: 100%;
-}
-
-.calendar-header {
-  text-align: center;
-  margin-bottom: 16px;
-}
-
-.calendar-header h3 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 500;
-  color: #333;
-}
-
-.calendar-body {
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.calendar-weekdays {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  background-color: #f5f5f5;
+  gap: 24px;
 }
 
-.calendar-weekdays div {
-  padding: 12px 0;
-  text-align: center;
-  font-weight: 500;
-  font-size: 12px;
-  color: #666;
-  border-right: 1px solid #e0e0e0;
-}
-
-.calendar-weekdays div:last-child {
-  border-right: none;
-}
-
-.calendar-days {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-}
-
-.calendar-day {
-  aspect-ratio: 1;
+.student-interview-state {
+  min-height: calc(100vh - 48px);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
-  border-right: 1px solid #e0e0e0;
-  border-top: 1px solid #e0e0e0;
-  transition: all 0.2s ease;
+  padding: 20px;
+  background: linear-gradient(180deg, #f7faff 0%, #eef4fb 100%);
 }
 
-.calendar-day:nth-child(7n) {
-  border-right: none;
+.student-interview-state-card {
+  width: min(100%, 540px);
+  padding: 34px;
+  border-radius: 28px;
+  background: #ffffff;
+  border: 1px solid #dde7f2;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.08);
+  text-align: center;
 }
 
-.calendar-day.empty {
-  background-color: #fafafa;
+.student-interview-state-card.error {
+  background: linear-gradient(180deg, #ffffff 0%, #fef2f2 100%);
 }
 
-.calendar-day.today {
-  background-color: #e3f2fd;
-  color: #1976d2;
-  font-weight: 500;
+.student-interview-state-card h2 {
+  margin: 14px 0 10px;
+  color: #10243f;
 }
 
-.calendar-day.interview-day {
-  background-color: #1976d2;
-  color: white;
-  font-weight: 500;
-}
-
-.tips-list {
+.student-interview-state-card p {
   margin: 0;
-  padding-left: 20px;
+  color: #5f7186;
+  line-height: 1.7;
 }
 
-.tips-list li {
-  margin-bottom: 12px;
-  line-height: 1.5;
-  position: relative;
+.student-interview-spinner {
+  width: 46px;
+  height: 46px;
+  border: 4px solid rgba(37, 99, 235, 0.14);
+  border-top-color: #2563eb;
+  border-radius: 50%;
+  animation: studentInterviewSpin 0.9s linear infinite;
+  margin: 0 auto;
 }
 
-.tips-list li:before {
-  content: "•";
-  color: #1976d2;
-  font-weight: bold;
-  display: inline-block;
-  width: 1em;
-  margin-left: -1em;
+.student-interview-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.75fr);
+  gap: 24px;
+  padding: 30px;
+  border-radius: 30px;
+  background:
+    radial-gradient(circle at top right, rgba(96, 165, 250, 0.22), transparent 28%),
+    linear-gradient(135deg, #0f172a 0%, #1d4ed8 100%);
+  color: #f8fbff;
+  box-shadow: 0 28px 70px rgba(15, 23, 42, 0.18);
 }
 
-.expectation-card p {
-  margin: 0 0 16px;
-  line-height: 1.5;
-}
-
-.expectation-card p:last-child {
-  margin-bottom: 0;
-}
-
-.action-container {
-  display: flex;
+.student-interview-eyebrow,
+.student-interview-card-tag,
+.student-interview-chip-label,
+.student-interview-tip-item span {
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-  margin-top: 16px;
-}
-
-.btn {
-  padding: 12px 24px;
-  border: none;
-  border-radius: 4px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
-.btn-primary {
-  background-color: #1976d2;
-  color: white;
-  box-shadow: 0 2px 5px rgba(25, 118, 210, 0.3);
+.student-interview-eyebrow {
+  margin-bottom: 12px;
+  padding: 7px 13px;
+  background: rgba(255, 255, 255, 0.14);
 }
 
-.btn-primary:hover {
-  background-color: #1565c0;
-  box-shadow: 0 4px 8px rgba(25, 118, 210, 0.4);
+.student-interview-hero h1 {
+  margin: 0 0 12px;
+  font-size: clamp(2rem, 3.4vw, 3rem);
+  line-height: 1.06;
 }
 
-.btn-secondary {
-  background-color: #f5f5f5;
-  color: #333;
+.student-interview-hero p {
+  margin: 0;
+  max-width: 760px;
+  color: rgba(248, 251, 255, 0.84);
+  line-height: 1.7;
 }
 
-.btn-secondary:hover {
-  background-color: #e0e0e0;
-}
-
-.btn-danger {
-  background-color: #f44336;
-  color: white;
-  box-shadow: 0 2px 5px rgba(244, 67, 54, 0.3);
-}
-
-.btn-danger:hover {
-  background-color: #d32f2f;
-  box-shadow: 0 4px 8px rgba(244, 67, 54, 0.4);
-}
-
-/* Modal Styles */
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
+.student-interview-hero-actions {
   display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 24px;
+}
+
+.student-interview-user-chip,
+.student-interview-summary-card,
+.student-interview-info-card,
+.student-interview-calendar-card,
+.student-interview-tips-card,
+.student-interview-note-card {
+  border: 1px solid rgba(218, 228, 240, 0.9);
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
+}
+
+.student-interview-user-chip {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 180px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  color: #10243f;
+}
+
+.student-interview-chip-label {
+  padding: 0;
+  color: #6b7a90;
+  justify-content: flex-start;
+}
+
+.student-interview-user-chip strong {
+  font-size: 1rem;
+}
+
+.student-interview-logout,
+.student-interview-btn {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
-.modal-content {
-  background: white;
-  border-radius: 8px;
-  width: 90%;
-  max-width: 400px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-  overflow: hidden;
-  animation: modalFadeIn 0.3s ease;
+.student-interview-logout {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.18);
 }
 
-.modal-header {
-  padding: 16px 24px;
-  border-bottom: 1px solid #f0f0f0;
+.student-interview-logout:hover,
+.student-interview-btn:hover {
+  transform: translateY(-1px);
 }
 
-.modal-header h3 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 500;
-  color: #333;
+.student-interview-summary-card {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  padding: 22px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  backdrop-filter: blur(18px);
 }
 
-.modal-body {
+.student-interview-summary-stat {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.student-interview-summary-stat:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.student-interview-summary-stat span {
+  color: rgba(248, 251, 255, 0.72);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.student-interview-summary-stat strong {
+  font-size: 1.1rem;
+}
+
+.student-interview-content-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 24px;
+  align-items: start;
+}
+
+.student-interview-main-column,
+.student-interview-side-column {
+  display: grid;
+  gap: 20px;
+}
+
+.student-interview-info-card,
+.student-interview-calendar-card,
+.student-interview-tips-card,
+.student-interview-note-card {
   padding: 24px;
+  border-radius: 26px;
 }
 
-.modal-body p {
-  margin: 0;
+.student-interview-card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.student-interview-card-tag {
+  padding: 7px 12px;
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.student-interview-card-tag.muted {
+  background: #eef2ff;
+  color: #5b21b6;
+}
+
+.student-interview-info-card h2,
+.student-interview-calendar-card h2,
+.student-interview-tips-card h2,
+.student-interview-note-card h3 {
+  margin: 8px 0 0;
+  color: #10243f;
+}
+
+.student-interview-info-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.student-interview-info-item {
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+}
+
+.student-interview-info-label {
+  display: block;
+  margin-bottom: 8px;
+  color: #6b7a90;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.student-interview-info-item strong {
+  color: #142842;
   line-height: 1.5;
 }
 
-.modal-actions {
+.student-interview-info-item .status-ok {
+  color: #047857;
+}
+
+.student-interview-calendar-shell {
+  overflow: hidden;
+  border-radius: 22px;
+  border: 1px solid #dde7f2;
+  background: #ffffff;
+}
+
+.student-interview-calendar-header {
+  padding: 14px;
+  border-bottom: 1px solid #e8edf5;
+  text-align: center;
+}
+
+.student-interview-calendar-header h3 {
+  margin: 0;
+  color: #142842;
+}
+
+.student-interview-calendar-weekdays,
+.student-interview-calendar-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.student-interview-calendar-weekdays div {
+  padding: 10px 0;
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #6b7a90;
+  background: #f8fbff;
+  border-right: 1px solid #edf2f7;
+}
+
+.student-interview-calendar-weekdays div:last-child {
+  border-right: none;
+}
+
+.student-interview-calendar-day {
+  min-height: 48px;
   display: flex;
-  justify-content: flex-end;
-  padding: 0 24px 16px;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  color: #334155;
+  border-right: 1px solid #edf2f7;
+  border-top: 1px solid #edf2f7;
+}
+
+.student-interview-calendar-day:nth-child(7n) {
+  border-right: none;
+}
+
+.student-interview-calendar-day.empty {
+  background: #f8fbff;
+}
+
+.student-interview-calendar-day.today {
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 700;
+}
+
+.student-interview-calendar-day.interview-day {
+  background: #1d4ed8;
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.student-interview-tips-list,
+.student-interview-note-card ul {
+  margin: 0;
+  padding: 0;
+  display: grid;
   gap: 12px;
 }
 
-/* Loading and Error States */
-.modern-loading {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 100vh;
-  background-color: #f8f9fa;
+.student-interview-tip-item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: start;
+  padding: 18px;
+  border-radius: 20px;
+  border: 1px solid #e2e8f0;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
 }
 
-.loading-spinner {
-  width: 40px;
-  height: 40px;
-  border: 4px solid #f3f3f3;
-  border-top: 4px solid #1976d2;
+.student-interview-tip-item span {
+  width: 36px;
+  height: 36px;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.student-interview-tip-item p,
+.student-interview-note-card li {
+  margin: 0;
+  color: #5f7186;
+  line-height: 1.7;
+}
+
+.student-interview-note-card ul {
+  list-style: none;
+  margin-top: 14px;
+}
+
+.student-interview-note-card li {
+  position: relative;
+  padding-left: 18px;
+}
+
+.student-interview-note-card li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 11px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  animation: spin 1s linear infinite;
-  margin-bottom: 16px;
+  background: #2563eb;
 }
 
-.modern-error {
+.student-interview-btn {
+  min-height: 44px;
+  border-radius: 14px;
+  padding: 0 16px;
+}
+
+.student-interview-btn.primary {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
+}
+
+.student-interview-btn.secondary {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.student-interview-btn.danger {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  color: #ffffff;
+}
+
+.student-interview-note-card .student-interview-btn {
+  margin-top: 16px;
+}
+
+.student-interview-modal-backdrop {
+  position: fixed;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100vh;
-  background-color: #f8f9fa;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.48);
+  z-index: 1001;
 }
 
-.error-card {
-  background: white;
-  border-radius: 8px;
-  padding: 32px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+.student-interview-modal {
+  width: min(100%, 460px);
+  padding: 28px;
+  border-radius: 24px;
+  background: #ffffff;
+  box-shadow: 0 28px 70px rgba(15, 23, 42, 0.2);
   text-align: center;
-  max-width: 400px;
 }
 
-.error-card h2 {
-  margin-top: 0;
-  color: #f44336;
-  margin-bottom: 16px;
+.student-interview-modal h3 {
+  margin: 0 0 8px;
+  color: #10243f;
 }
 
-.error-card p {
-  margin-bottom: 24px;
-  color: #666;
+.student-interview-modal p {
+  margin: 0;
+  color: #5f7186;
+  line-height: 1.7;
 }
 
-/* Animations */
-@keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+.student-interview-modal-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 20px;
 }
 
-@keyframes modalFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(-20px);
-  }
+@keyframes studentInterviewSpin {
   to {
-    opacity: 1;
-    transform: translateY(0);
+    transform: rotate(360deg);
   }
 }
 
-/* Responsive Design */
-@media (max-width: 992px) {
-  .interview-details-content {
+@media (max-width: 1100px) {
+  .student-interview-hero,
+  .student-interview-content-grid,
+  .student-interview-info-grid {
     grid-template-columns: 1fr;
   }
-  
-  .interview-card {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  
-  .calendar-card {
-    grid-column: 1;
-    grid-row: 2;
-  }
-  
-  .tips-card {
-    grid-column: 1;
-    grid-row: 3;
-  }
-  
-  .expectation-card {
-    grid-column: 1;
-    grid-row: 4;
-  }
 }
 
-@media (max-width: 576px) {
-  .interview-details-container {
-    padding: 16px;
+@media (max-width: 768px) {
+  .student-interview-page {
+    padding: 0;
   }
-  
-  .card-header, .card-content {
-    padding: 16px;
+
+  .student-interview-hero,
+  .student-interview-info-card,
+  .student-interview-calendar-card,
+  .student-interview-tips-card,
+  .student-interview-note-card,
+  .student-interview-modal,
+  .student-interview-state-card {
+    padding: 20px;
+    border-radius: 22px;
   }
-  
-  .info-item {
+
+  .student-interview-modal-actions,
+  .student-interview-hero-actions {
     flex-direction: column;
-    text-align: center;
-  }
-  
-  .info-icon {
-    margin-right: 0;
-    margin-bottom: 12px;
   }
 }

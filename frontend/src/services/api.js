@@ -1,7 +1,21 @@
 import axios from 'axios';
 
+const resolveApiBaseUrl = () => {
+  const configuredBaseUrl = process.env.REACT_APP_API_URL;
+
+  if (configuredBaseUrl && configuredBaseUrl.trim()) {
+    return configuredBaseUrl.trim().replace(/\/$/, '');
+  }
+
+  if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
+    return 'http://localhost:5001/api';
+  }
+
+  return '/api';
+};
+
 const api = axios.create({
-  baseURL: process.env.REACT_APP_API_URL,
+  baseURL: resolveApiBaseUrl(),
 });
 
 // Set auth token on every request

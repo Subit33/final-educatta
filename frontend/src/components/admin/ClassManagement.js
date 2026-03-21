@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import '../styles/ClassManagement.css';
 
+const SUPPORTED_CURRENCIES = ['AUD', 'USD', 'EUR', 'GBP', 'NZD', 'CAD'];
+
 const ClassManagement = () => {
   // State for classes
   const [classes, setClasses] = useState([]);
@@ -40,6 +42,8 @@ const ClassManagement = () => {
     end_date: '',
     campus: 'Bentley',
     max_capacity: 12,
+    enrollment_fee: '',
+    currency: 'AUD',
     schedules: [
       {
         day_of_week: 'monday',
@@ -195,6 +199,8 @@ const ClassManagement = () => {
         end_date: fullClass.end_date,
         campus: fullClass.campus,
         max_capacity: fullClass.max_capacity,
+        enrollment_fee: fullClass.enrollment_fee === null || fullClass.enrollment_fee === undefined ? '' : fullClass.enrollment_fee,
+        currency: (fullClass.currency || 'AUD').toUpperCase(),
         schedules: fullClass.schedules || []
       });
       setShowEditForm(true);
@@ -233,6 +239,8 @@ const ClassManagement = () => {
       end_date: '',
       campus: 'Bentley',
       max_capacity: 12,
+      enrollment_fee: '',
+      currency: 'AUD',
       schedules: [
         {
           day_of_week: 'monday',
@@ -271,21 +279,6 @@ const ClassManagement = () => {
   const handleCourseFilterChange = (e) => {
     setCourseFilter(e.target.value);
     setCurrentPage(1);
-  };
-
-  const handleAddSchedule = () => {
-    setFormData(prev => ({
-      ...prev,
-      schedules: [
-        ...prev.schedules,
-        {
-          day_of_week: 'monday',
-          start_time: '09:00',
-          end_time: '10:00',
-          room_number: 'Room 101'
-        }
-      ]
-    }));
   };
 
   const handleRemoveSchedule = (index) => {
@@ -509,6 +502,36 @@ const ClassManagement = () => {
                     max="30"
                   />
                 </div>
+                <div className="form-group">
+                  <label htmlFor="enrollment_fee">Enrollment Fee</label>
+                  <input
+                    type="number"
+                    id="enrollment_fee"
+                    name="enrollment_fee"
+                    value={formData.enrollment_fee}
+                    onChange={handleInputChange}
+                    min="0"
+                    step="0.01"
+                    placeholder="199.00"
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="currency">Currency</label>
+                  <select
+                    id="currency"
+                    name="currency"
+                    value={formData.currency}
+                    onChange={handleInputChange}
+                    required
+                  >
+                    {SUPPORTED_CURRENCIES.map((supportedCurrency) => (
+                      <option key={supportedCurrency} value={supportedCurrency}>
+                        {supportedCurrency}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
 
@@ -680,6 +703,14 @@ const ClassManagement = () => {
                   <span className="view-label">Status:</span>
                   <span className={`view-value status-badge ${selectedClass.class_status}`}>
                     {selectedClass.class_status}
+                  </span>
+                </div>
+                <div className="view-item">
+                  <span className="view-label">Enrollment Fee:</span>
+                  <span className="view-value">
+                    {selectedClass.enrollment_fee === null || selectedClass.enrollment_fee === undefined
+                      ? 'Not set'
+                      : `${selectedClass.currency || 'AUD'} ${Number(selectedClass.enrollment_fee).toFixed(2)}`}
                   </span>
                 </div>
               </div>

@@ -1,0 +1,202 @@
+const slugify = (value = '') =>
+  String(value)
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+
+const buildActivityId = (activity, index) =>
+  activity.id || `${slugify(activity.title || activity.type || `activity-${index + 1}`)}-${index + 1}`;
+
+const normalizeActivity = (activity = {}, index = 0, includeAnswers = true) => {
+  const type = ['task', 'quiz', 'reflection', 'link'].includes(activity.type) ? activity.type : 'task';
+  const options = Array.isArray(activity.options)
+    ? activity.options.map((option) => String(option).trim()).filter(Boolean)
+    : [];
+
+  const normalized = {
+    id: buildActivityId(activity, index),
+    type,
+    title: String(activity.title || `Activity ${index + 1}`).trim(),
+    prompt: String(activity.prompt || '').trim(),
+    required: activity.required !== false,
+    helperText: String(activity.helperText || '').trim(),
+    options,
+    minLength:
+      type === 'reflection'
+        ? Math.max(0, Number.parseInt(activity.minLength, 10) || 20)
+        : undefined,
+    url: type === 'link' ? String(activity.url || '').trim() : undefined,
+    buttonLabel: type === 'link' ? String(activity.buttonLabel || 'Open resource').trim() : undefined
+  };
+
+  if (type === 'quiz' && includeAnswers) {
+    normalized.correctAnswer = String(activity.correctAnswer || options[0] || '').trim();
+  }
+
+  return normalized;
+};
+
+const createDefaultTask = (summary = '') => [{
+  id: 'review-overview-1',
+  type: 'task',
+  title: 'Review milestone overview',
+  prompt: summary || 'Read and acknowledge the milestone requirements before completing this step.',
+  required: true,
+  helperText: 'Tick the box after reviewing the instructions.'
+}];
+
+const parseMilestoneDescription = (description, options = {}) => {
+  const { includeAnswers = true } = options;
+  const fallbackSummary = String(description || '').trim();
+
+  if (!description) {
+    return {
+      summary: '',
+      category: 'General',
+      estimated_minutes: 20,
+      activities: createDefaultTask('Complete the required onboarding activity.')
+    };
+  }
+
+  try {
+    const parsed = JSON.parse(description);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Invalid milestone metadata');
+    }
+
+    const summary = String(parsed.summary || parsed.description || fallbackSummary).trim();
+    const activitiesSource = Array.isArray(parsed.activities) && parsed.activities.length
+      ? parsed.activities
+      : createDefaultTask(summary);
+
+    return {
+      summary,
+      category: String(parsed.category || 'General').trim(),
+      estimated_minutes: Math.max(5, Number.parseInt(parsed.estimated_minutes, 10) || 20),
+      activities: activitiesSource.map((activity, index) => normalizeActivity(activity, index, includeAnswers))
+    };
+  } catch (error) {
+    return {
+      summary: fallbackSummary,
+      category: 'General',
+      estimated_minutes: 20,
+      activities: createDefaultTask(fallbackSummary)
+    };
+  }
+};
+
+const serializeMilestonePayload = (payload = {}) => {
+  const summary = String(payload.summary || payload.description || '').trim();
+  const category = String(payload.category || 'General').trim();
+  const estimatedMinutes = Math.max(5, Number.parseInt(payload.estimated_minutes, 10) || 20);
+  const activitiesSource = Array.isArray(payload.activities) && payload.activities.length
+    ? payload.activities
+    : createDefaultTask(summary);
+
+  const activities = activitiesSource.map((activity, index) => normalizeActivity(activity, index, true));
+
+  return JSON.stringify({
+    version: 1,
+    summary,
+    category,
+    estimated_minutes: estimatedMinutes,
+    activities
+  });
+};
+
+const shapeMilestoneRecord = (record = {}, options = {}) => {
+  const metadata = parseMilestoneDescription(record.description, options);
+
+  return {
+    ...record,
+    summary: metadata.summary,
+    category: metadata.category,
+    estimated_minutes: metadata.estimated_minutes,
+    activities: metadata.activities,
+    activity_count: metadata.activities.length,
+    quiz_count: metadata.activities.filter((activity) => activity.type === 'quiz').length
+  };
+};
+
+const validateMilestoneSubmission = (milestone, responses = {}) => {
+  const activityResults = [];
+  let completedRequired = 0;
+  let totalRequired = 0;
+  let quizCorrect = 0;
+  let quizTotal = 0;
+
+  for (const activity of milestone.activities || []) {
+    const value = responses?.[activity.id];
+    const result = {
+      activityId: activity.id,
+      title: activity.title,
+      type: activity.type,
+      passed: true,
+      message: ''
+    };
+
+    if (activity.required) {
+      totalRequired += 1;
+    }
+
+    if (activity.type === 'task' || activity.type === 'link') {
+      const acknowledged = value === true || value === 'true' || value === 'on';
+      if (activity.required && !acknowledged) {
+        result.passed = false;
+        result.message = 'This activity must be acknowledged before completing the milestone.';
+      }
+      if (acknowledged && activity.required) {
+        completedRequired += 1;
+      }
+    }
+
+    if (activity.type === 'quiz') {
+      const answer = String(value || '').trim();
+      const correctAnswer = String(activity.correctAnswer || '').trim();
+      quizTotal += 1;
+
+      if (answer && answer.toLowerCase() === correctAnswer.toLowerCase()) {
+        quizCorrect += 1;
+        if (activity.required) {
+          completedRequired += 1;
+        }
+      } else {
+        result.passed = false;
+        result.message = 'Please choose the correct answer to continue.';
+      }
+    }
+
+    if (activity.type === 'reflection') {
+      const text = String(value || '').trim();
+      const minLength = activity.minLength || 20;
+      if (text.length >= minLength) {
+        if (activity.required) {
+          completedRequired += 1;
+        }
+      } else {
+        result.passed = false;
+        result.message = `Please enter at least ${minLength} characters.`;
+      }
+    }
+
+    activityResults.push(result);
+  }
+
+  const passed = activityResults.every((result) => result.passed);
+
+  return {
+    passed,
+    score: quizTotal ? Math.round((quizCorrect / quizTotal) * 100) : 100,
+    completedRequired,
+    totalRequired,
+    results: activityResults
+  };
+};
+
+module.exports = {
+  parseMilestoneDescription,
+  serializeMilestonePayload,
+  shapeMilestoneRecord,
+  validateMilestoneSubmission
+};

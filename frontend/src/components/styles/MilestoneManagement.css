@@ -1,0 +1,318 @@
+@import './AdminTheme.css';
+
+.milestone-management {
+  min-height: 100vh;
+  padding: 24px;
+  max-width: 1440px;
+  margin: 0 auto;
+  background: var(--admin-bg);
+  color: var(--admin-text);
+  font-family: 'Inter', 'Roboto', sans-serif;
+}
+
+.milestone-loading {
+  padding: 32px 24px;
+}
+
+.milestone-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.milestone-summary-card {
+  padding: 20px;
+  border-radius: 22px;
+  border: 1px solid var(--admin-border);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(245, 248, 255, 0.95));
+  box-shadow: var(--admin-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.milestone-summary-card span {
+  color: var(--admin-text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.milestone-summary-card strong {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.milestone-notice {
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(37, 99, 235, 0.14);
+  background: rgba(37, 99, 235, 0.08);
+  color: var(--admin-primary-dark);
+  font-weight: 700;
+}
+
+.milestone-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(360px, 0.85fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.milestone-form-card,
+.milestone-catalog-card {
+  background: var(--admin-surface);
+  border: 1px solid var(--admin-border);
+  border-radius: 28px;
+  box-shadow: var(--admin-shadow-sm);
+  padding: 24px;
+}
+
+.milestone-form-head,
+.catalog-head,
+.activity-builder-head,
+.activity-card-head,
+.catalog-item-top,
+.catalog-actions,
+.catalog-meta-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.milestone-form-head {
+  margin-bottom: 20px;
+}
+
+.milestone-form-head h2,
+.catalog-head h2,
+.activity-builder-head h3,
+.activity-card-head h4,
+.catalog-item h3 {
+  margin: 0;
+  color: var(--admin-text);
+}
+
+.milestone-form-head p,
+.catalog-head p,
+.activity-builder-head p,
+.catalog-item p {
+  margin: 6px 0 0;
+  color: var(--admin-text-muted);
+  line-height: 1.6;
+}
+
+.milestone-builder-form {
+  display: grid;
+  gap: 22px;
+}
+
+.milestone-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-group.full-width {
+  grid-column: 1 / -1;
+}
+
+.form-group label {
+  color: var(--admin-text-muted);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.form-group input,
+.form-group textarea,
+.form-group select {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid var(--admin-border);
+  border-radius: 16px;
+  background: #fff;
+  color: var(--admin-text);
+  font-size: 0.94rem;
+  font-weight: 600;
+  transition: var(--admin-transition);
+}
+
+.form-group textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+.form-group input:focus,
+.form-group textarea:focus,
+.form-group select:focus {
+  outline: none;
+  border-color: var(--admin-primary);
+  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.14);
+}
+
+.toggle-group {
+  justify-content: center;
+}
+
+.toggle-group label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.95rem;
+  color: var(--admin-text);
+}
+
+.toggle-group input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--admin-primary);
+}
+
+.activity-actions,
+.form-actions,
+.catalog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.activity-list,
+.milestone-catalog-list {
+  display: grid;
+  gap: 16px;
+}
+
+.activity-card,
+.catalog-item {
+  padding: 20px;
+  border-radius: 22px;
+  border: 1px solid var(--admin-border);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 251, 255, 0.98));
+}
+
+.activity-grid {
+  margin-top: 16px;
+}
+
+.activity-type-pill,
+.catalog-order,
+.catalog-status,
+.activity-preview-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.activity-type-pill {
+  background: var(--admin-primary-soft);
+  color: var(--admin-primary-dark);
+  text-transform: uppercase;
+}
+
+.catalog-order {
+  margin-bottom: 10px;
+  background: var(--admin-surface-tint);
+  color: var(--admin-text-muted);
+}
+
+.catalog-status.active {
+  background: var(--admin-success-soft);
+  color: var(--admin-success-text);
+}
+
+.catalog-status.inactive {
+  background: var(--admin-danger-soft);
+  color: var(--admin-danger-text);
+}
+
+.catalog-meta-row span {
+  color: var(--admin-text-muted);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.catalog-activity-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.activity-preview-chip {
+  background: rgba(79, 70, 229, 0.08);
+  color: var(--admin-primary-dark);
+}
+
+.quiz-options-list {
+  display: grid;
+  gap: 10px;
+}
+
+.quiz-option-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+
+.add-option-btn,
+.activity-remove {
+  margin-top: 12px;
+}
+
+.activity-remove {
+  border: none;
+  background: transparent;
+  color: var(--admin-danger-text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.activity-remove:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .milestone-management {
+    padding: 14px;
+  }
+
+  .milestone-form-card,
+  .milestone-catalog-card {
+    padding: 14px;
+  }
+
+  .milestone-grid,
+  .milestone-summary-grid,
+  .milestone-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1100px) {
+  .milestone-layout,
+  .milestone-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}

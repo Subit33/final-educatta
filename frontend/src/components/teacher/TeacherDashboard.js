@@ -101,16 +101,18 @@ const TeacherDashboard = () => {
   // Get the milestones completed count, default to 0 if it's undefined
   const milestonesCompleted = teacher?.milestones_completed || 0;
 
-  // Get the total milestones count (assuming 5 milestones)
-  const totalMilestones = 5;
+  // Get the total milestones count from the profile payload
+  const totalMilestones = teacher?.milestones?.length || 0;
   
   // Calculate milestone progress percentage
-  const progressPercentage = Math.round((milestonesCompleted / totalMilestones) * 100);
+  const progressPercentage = totalMilestones > 0
+    ? Math.round((milestonesCompleted / totalMilestones) * 100)
+    : 0;
 
   // Show interview tips page for pending teachers
   if (applicationStatus === 'pending') {
     return (
-      <div className="teacher-dashboard">
+      <div className="teacher-dashboard pending-status">
         <div className="dashboard-header">
           <h1>Teacher Application Status</h1>
           <button className="logout-button" onClick={handleLogoutClick}>
@@ -119,12 +121,13 @@ const TeacherDashboard = () => {
           </button>
         </div>
         
-        <div className="status-card">
+        <div className="status-card pending-card">
+          <span className="status-eyebrow">Application Update</span>
           <h2>Your Application is Under Review</h2>
-          <p>Thank you for your interest in joining our team. Your application is currently being reviewed by our admin team.</p>
+          <p className="status-lead">Thank you for your interest in joining our team. Your application is currently being reviewed by our admin team.</p>
           <p>You will receive an email notification once a decision has been made.</p>
           
-          <div className="interview-tips">
+          <div className="interview-tips pending-tips">
             <h3>Interview Tips</h3>
             <ul>
               <li>Research our organization and values</li>
@@ -156,7 +159,7 @@ const TeacherDashboard = () => {
   // Show interview booking page for approved teachers
   if (applicationStatus === 'approved' && !interviewScheduled) {
     return (
-      <div className="teacher-dashboard">
+      <div className="teacher-dashboard approved-status">
         <div className="dashboard-header">
           <h1>Schedule Your Interview</h1>
           <button className="logout-button" onClick={handleLogoutClick}>
@@ -165,7 +168,7 @@ const TeacherDashboard = () => {
           </button>
         </div>
         
-        <div className="status-card">
+        <div className="status-card approved-card">
           <h2>Congratulations! Your Application Has Been Approved</h2>
           <p>The next step is to schedule an interview with our team.</p>
           <button onClick={handleBookInterview} className="primary-button">

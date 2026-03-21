@@ -1,21 +1,42 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import '../styles/BookInterview.css';
 
+const INTERVIEW_TIPS = [
+  'Research our organization and values before the call.',
+  'Prepare a few highlights from your academic journey.',
+  'Be ready to talk about your learning style and goals.',
+  'Write down questions you want to ask during the interview.',
+  'Join from a quiet place with a stable internet connection.'
+];
+
+const PREP_STEPS = [
+  {
+    title: 'Book your slot',
+    description: 'Choose a time that works best for you in the live calendar below.'
+  },
+  {
+    title: 'Attend your interview',
+    description: 'Meet the team and talk through your goals, needs, and expectations.'
+  },
+  {
+    title: 'Start your trial',
+    description: 'Once approved, you can move into your 7-day trial experience.'
+  }
+];
+
 const BookInterview = () => {
   const [student, setStudent] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [bookingSuccess, setBookingSuccess] = useState(false);
   const [eventUri, setEventUri] = useState('');
+  const [scheduledInterviewTime, setScheduledInterviewTime] = useState(null);
   const [fetchingStudent, setFetchingStudent] = useState(true);
   const [autoSubmitting, setAutoSubmitting] = useState(false);
   const [calendlyScriptLoaded, setCalendlyScriptLoaded] = useState(false);
-  const [widgetMethod, setWidgetMethod] = useState('iframe');
   const [showLogoutModal, setShowLogoutModal] = useState(false);
-  
-  const calendlyContainerRef = useRef(null);
+
   const navigate = useNavigate();
   const { user, logout } = useAuth();
 
@@ -24,23 +45,29 @@ const BookInterview = () => {
       try {
         const response = await api.get('/students/me');
         const studentData = response.data;
-        
+
         setStudent(studentData);
-        
-        // Check if student already has a first interview
+        setScheduledInterviewTime(studentData.interview_time || null);
+
+        // Keep route guards in sync with latest backend status.
+        if (studentData.sign_up_status) {
+          localStorage.setItem('studentStatus', studentData.sign_up_status);
+        }
+        if (typeof studentData.profile_completed === 'boolean') {
+          localStorage.setItem('profileCompleted', studentData.profile_completed ? 'true' : 'false');
+        }
+
         if (studentData.interview_status && studentData.interview_status !== 'pending') {
-          // If first interview is already approved, check if trial has started
           if (studentData.trial_start_date) {
-            // If trial has started, redirect to dashboard
+            setFetchingStudent(false);
             navigate('/student/dashboard', { replace: true });
             return;
-          } else {
-            // If interview approved but trial not started, wait
-            setFetchingStudent(false);
-            return;
           }
+
+          setFetchingStudent(false);
+          return;
         }
-        
+
         setFetchingStudent(false);
       } catch (error) {
         console.error('Error fetching student data:', error);
@@ -52,11 +79,8 @@ const BookInterview = () => {
     fetchStudentData();
   }, [navigate]);
 
-  // Load Calendly script
   useEffect(() => {
-    // Check if script is already in the document
     if (document.querySelector('script[src*="calendly"]')) {
-      console.log('Calendly script already exists');
       setCalendlyScriptLoaded(true);
       return;
     }
@@ -65,16 +89,14 @@ const BookInterview = () => {
     script.src = 'https://assets.calendly.com/assets/external/widget.js';
     script.async = true;
     script.onload = () => {
-      console.log('Calendly script loaded successfully');
       setCalendlyScriptLoaded(true);
     };
-    script.onerror = (e) => {
-      console.error('Error loading Calendly script:', e);
+    script.onerror = (error) => {
+      console.error('Error loading Calendly script:', error);
     };
     document.body.appendChild(script);
 
     return () => {
-      // Clean up script when component unmounts
       const existingScript = document.querySelector('script[src*="calendly"]');
       if (existingScript) {
         document.body.removeChild(existingScript);
@@ -82,76 +104,48 @@ const BookInterview = () => {
     };
   }, []);
 
-  // Set up event listener for Calendly events
   useEffect(() => {
+    const handleCalendlyEvent = (event) => {
+      if (event.origin === 'https://calendly.com' && event.data.event && event.data.event.indexOf('calendly') === 0) {
+        if (event.data.event === 'calendly.event_scheduled') {
+          setEventUri(event.data.payload.event.uri);
+          setBookingSuccess(true);
+        }
+      }
+    };
+
     window.addEventListener('message', handleCalendlyEvent);
     return () => {
       window.removeEventListener('message', handleCalendlyEvent);
     };
   }, []);
 
-  const handleCalendlyEvent = (e) => {
-    // Enhanced event handling to work with iframe
-    if (e.origin === "https://calendly.com" && e.data.event && e.data.event.indexOf('calendly') === 0) {
-      console.log('Received Calendly event:', e.data);
-      
-      if (e.data.event === 'calendly.event_scheduled') {
-        console.log('Interview scheduled:', e.data.payload.event.uri);
-        setEventUri(e.data.payload.event.uri);
-        setBookingSuccess(true);
-      }
-    }
-  };
-
-  // Fallback method to open the popup widget
-  const openCalendlyPopup = () => {
-    if (window.Calendly) {
-      console.log('Opening Calendly popup widget (fallback method)');
-      setWidgetMethod('popup');
-      window.Calendly.initPopupWidget({
-        url: 'https://calendly.com/arynqis33/30min',
-        prefill: {
-          name: `${user.first_name} ${user.last_name}`,
-          email: user.email,
-        },
-      });
-    } else {
-      console.error('Calendly is not available for fallback method.');
-      alert('The booking calendar is still loading. Please refresh the page or try again later.');
-    }
-  };
-
-  // Effect to automatically submit when event is booked
   useEffect(() => {
     const autoSubmitBooking = async () => {
       if (bookingSuccess && eventUri && !autoSubmitting) {
         setAutoSubmitting(true);
         try {
-          console.log('Submitting interview booking with URI:', eventUri);
-          const response = await api.post('/students/interview', { 
-            eventUri, 
-            isSecondInterview: false 
+          const bookingResponse = await api.post('/students/interview', {
+            eventUri,
+            isSecondInterview: false
           });
-          
-          console.log('Interview booking response:', response.data);
-          
-          // Refresh student data to get the updated interview details
+
+          const bookedTime = bookingResponse?.data?.interview?.start_time || null;
+          if (bookedTime) {
+            setScheduledInterviewTime(bookedTime);
+          }
+
           const studentResponse = await api.get('/students/me');
           setStudent(studentResponse.data);
-          
-          // Reset states
+          setScheduledInterviewTime(studentResponse.data?.interview_time || bookedTime);
           setBookingSuccess(false);
           setEventUri('');
           setAutoSubmitting(false);
-                  
-          // Navigate to dashboard after a short delay
-          setTimeout(() => {
-            navigate('/student/dashboard');
-          }, 2000);
-        } catch (err) {
-          console.error('Error booking interview:', err);
-          console.error('Error response:', err.response?.data);
-          alert('Error booking interview: ' + (err.response?.data?.message || err.message));
+
+          localStorage.setItem('studentStatus', 'interview_scheduled');
+        } catch (error) {
+          console.error('Error booking interview:', error);
+          alert(`Error booking interview: ${error.response?.data?.message || error.message}`);
           setBookingSuccess(false);
           setEventUri('');
           setAutoSubmitting(false);
@@ -160,201 +154,422 @@ const BookInterview = () => {
     };
 
     autoSubmitBooking();
-  }, [bookingSuccess, eventUri, autoSubmitting, navigate]);
+  }, [bookingSuccess, eventUri, autoSubmitting]);
 
-  const handleLogoutClick = (e) => {
-    e.preventDefault();
-    console.log('Logout button clicked');
+  const handleLogoutClick = (event) => {
+    event.preventDefault();
     setShowLogoutModal(true);
   };
 
-  const confirmLogout = async (e) => {
-    e.preventDefault();
-    console.log('Confirming logout');
+  const confirmLogout = async (event) => {
+    event.preventDefault();
     try {
-      // Attempt to call the logout function
       if (typeof logout === 'function') {
         await logout();
-      } else {
-        console.error('Logout function is not available');
       }
-      // Navigate to login regardless of logout success
       navigate('/login');
       setShowLogoutModal(false);
     } catch (error) {
       console.error('Error during logout:', error);
-      // Still navigate to login even if logout fails
       navigate('/login');
       setShowLogoutModal(false);
     }
   };
 
-  const cancelLogout = (e) => {
-    e.preventDefault();
-    console.log('Cancelling logout');
+  const cancelLogout = (event) => {
+    event.preventDefault();
     setShowLogoutModal(false);
   };
 
-  if (fetchingStudent) {
-    return <div className="loading">Loading...</div>;
-  }
+  const handleRefreshStatus = (event) => {
+    event.preventDefault();
+    window.location.reload();
+  };
 
-  if (!student) {
-    return <div className="error">Error loading student data</div>;
-  }
-
-  if (bookingSuccess) {
-    return (
-      <div className="book-interview">
-        <h1>First Interview Booked Successfully!</h1>
-        <p>Your first interview has been scheduled. You will be redirected to your dashboard shortly.</p>
-        <div className="loading-spinner"></div>
-      </div>
-    );
-  }
-
-  // Create the Calendly URL with user information pre-filled
   const getCalendlyUrl = () => {
     const baseUrl = 'https://calendly.com/arynqis33/30min';
     const params = new URLSearchParams({
       embed_type: 'inline',
       embed_domain: window.location.hostname,
       name: `${user.first_name} ${user.last_name}`,
-      email: user.email,
+      email: user.email
     });
-    
+
     return `${baseUrl}?${params.toString()}`;
   };
 
-return (
-  <div className="book-interview-container">
-    <div className="book-interview">
-      <div className="interview-header">
-        <h1>Book Your First Interview</h1>
-        <button 
-          className="logout-button" 
-          onClick={handleLogoutClick}
-          type="button"
-          style={{ 
-            background: 'none', 
-            border: 'none', 
-            cursor: 'pointer',
-            padding: '8px',
-            display: 'flex',
-            alignItems: 'center'
-          }}
+  const generateCalendarDays = (date) => {
+    const year = date.getFullYear();
+    const month = date.getMonth();
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const today = new Date();
+    const days = [];
+
+    for (let i = 0; i < firstDay; i++) {
+      days.push(<div key={`empty-${i}`} className="calendar-day empty"></div>);
+    }
+
+    for (let i = 1; i <= daysInMonth; i++) {
+      const isToday =
+        i === today.getDate() &&
+        month === today.getMonth() &&
+        year === today.getFullYear();
+      const isInterviewDay = i === date.getDate();
+
+      days.push(
+        <div
+          key={i}
+          className={`calendar-day ${isToday ? 'today' : ''} ${isInterviewDay ? 'interview-day' : ''}`}
         >
-          <span className="logout-icon">🚪</span>
-          Logout
-        </button>
+          {i}
+        </div>
+      );
+    }
+
+    return days;
+  };
+
+  if (fetchingStudent) {
+    return (
+      <div className="book-interview-state">
+        <div className="book-interview-state-card">
+          <div className="loading-spinner" />
+          <h2>Loading your interview workspace</h2>
+          <p>Please wait while the page prepares your booking details.</p>
+        </div>
       </div>
-      
-      <div className="interview-info">
-        <h3>First Interview</h3>
-        <p>This is your initial interview to join our platform.</p>
-        <p>After approval, you'll get a 7-day trial period to explore our services.</p>
+    );
+  }
+
+  if (!student) {
+    return (
+      <div className="book-interview-state">
+        <div className="book-interview-state-card error">
+          <h2>Unable to load your booking page</h2>
+          <p>Please refresh the page or sign in again.</p>
+        </div>
       </div>
-      
-      <div className="interview-tips">
-        <h2>Interview Tips</h2>
-        <ul>
-          <li>Research our organization and values</li>
-          <li>Prepare examples of your academic journey</li>
-          <li>Be ready to discuss your learning style and preferences</li>
-          <li>Have questions prepared about platform and how it works</li>
-          <li>Dress professionally for interview</li>
-        </ul>
+    );
+  }
+
+  if (bookingSuccess) {
+    const bookedAt = scheduledInterviewTime ? new Date(scheduledInterviewTime) : null;
+
+    return (
+      <div className="book-interview-state">
+        <div className="book-interview-state-card success">
+          <div className="loading-spinner" />
+          <h2>Interview booked successfully</h2>
+          <p>Your first interview has been scheduled.</p>
+          {bookedAt && (
+            <p>
+              Confirmed for {bookedAt.toLocaleString(undefined, {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+              })}
+            </p>
+          )}
+        </div>
       </div>
-      
-      <div className="calendly-container" ref={calendlyContainerRef}>
-        {calendlyScriptLoaded ? (
-          <iframe
-            src={getCalendlyUrl()}
-            frameBorder="0"
-            width="100%"
-            height="700px"
-            title="Book an Interview"
-            onLoad={() => console.log('Calendly iframe loaded')}
-          />
-        ) : (
-          <div className="calendly-loading">
-            <div className="loading-spinner"></div>
-            <p>Loading booking calendar...</p>
+    );
+  }
+
+  if (student && student.interview_status && student.interview_status !== 'pending' && !student.trial_start_date) {
+    const interviewDateTime = student.interview_time || scheduledInterviewTime;
+
+    return (
+      <div className="book-interview-state">
+        <div className="book-interview-state-card awaiting">
+          <div className="awaiting-layout">
+            <div className="awaiting-primary">
+              <span className="awaiting-status-pill">Application status</span>
+              <div className="awaiting-icon">
+                <i className="fas fa-calendar-check" aria-hidden="true"></i>
+              </div>
+              <h2>Interview Scheduled. Awaiting Admin Approval.</h2>
+              <p>
+                Your interview booking is confirmed. The admin team will review your onboarding
+                status and unlock dashboard access after approval.
+              </p>
+
+              {interviewDateTime && (
+                <div className="awaiting-interview-time">
+                  <span>Confirmed interview time</span>
+                  <strong>
+                    {new Date(interviewDateTime).toLocaleString(undefined, {
+                      weekday: 'long',
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    })}
+                  </strong>
+                </div>
+              )}
+
+              <div className="awaiting-actions">
+                <button
+                  className="awaiting-refresh-btn"
+                  type="button"
+                  onClick={handleRefreshStatus}
+                >
+                  <i className="fas fa-rotate-right" aria-hidden="true"></i>
+                  Refresh status
+                </button>
+                <button
+                  className="awaiting-logout-btn"
+                  type="button"
+                  onClick={handleLogoutClick}
+                >
+                  <i className="fas fa-sign-out-alt" aria-hidden="true"></i>
+                  Sign out
+                </button>
+              </div>
+              <p className="awaiting-action-note">You can sign back in anytime to check approval updates.</p>
+            </div>
+
+            <div className="awaiting-secondary">
+              {interviewDateTime && (
+                <div className="awaiting-calendar">
+                  <div className="mini-calendar">
+                    <div className="calendar-header">
+                      {new Date(interviewDateTime).toLocaleDateString('en-US', {
+                        month: 'long',
+                        year: 'numeric'
+                      })}
+                    </div>
+                    <div className="calendar-body">
+                      <div className="calendar-weekdays">
+                        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
+                          <div key={day} className="weekday">{day}</div>
+                        ))}
+                      </div>
+                      <div className="calendar-days">
+                        {generateCalendarDays(new Date(interviewDateTime))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="awaiting-steps">
+                <div className="awaiting-step done">
+                  <i className="fas fa-check-circle" aria-hidden="true"></i>
+                  <span>Account created</span>
+                </div>
+                <div className="awaiting-step done">
+                  <i className="fas fa-check-circle" aria-hidden="true"></i>
+                  <span>Interview booked</span>
+                </div>
+                <div className="awaiting-step pending">
+                  <i className="fas fa-clock" aria-hidden="true"></i>
+                  <span>Pending admin review</span>
+                </div>
+                <div className="awaiting-step locked">
+                  <i className="fas fa-lock" aria-hidden="true"></i>
+                  <span>Dashboard access will unlock after approval</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {showLogoutModal && (
+          <div className="awaiting-admin-modal-overlay" onClick={cancelLogout}>
+            <div className="awaiting-admin-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="awaiting-admin-modal-header">
+                <h3>Confirm Logout</h3>
+              </div>
+              <div className="awaiting-admin-modal-body">
+                <p>Are you sure you want to logout?</p>
+              </div>
+              <div className="awaiting-admin-modal-footer">
+                <button type="button" onClick={cancelLogout} className="awaiting-admin-btn awaiting-admin-btn-secondary">Cancel</button>
+                <button type="button" onClick={confirmLogout} className="awaiting-admin-btn awaiting-admin-btn-primary">Logout</button>
+              </div>
+            </div>
           </div>
         )}
       </div>
-      
-      {autoSubmitting && (
-        <div className="submit-overlay">
-          <div className="submit-spinner"></div>
-          <p>Processing your booking...</p>
-        </div>
-      )}
-    </div>
-    
-    {/* Logout Modal */}
-    {showLogoutModal && (
-      <div 
-        style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.5)',
-          zIndex: 10000,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center'
-        }}
-      >
-        <div 
-          style={{
-            backgroundColor: 'white',
-            padding: '30px',
-            borderRadius: '8px',
-            maxWidth: '400px',
-            width: '90%',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-            textAlign: 'center'
-          }}
-        >
-          <h3 style={{ marginBottom: '15px' }}>Confirm Logout</h3>
-          <p style={{ marginBottom: '25px' }}>Are you sure you want to logout?</p>
-          <div style={{ display: 'flex', justifyContent: 'center', gap: '15px' }}>
-            <button 
-              onClick={cancelLogout}
-              style={{
-                padding: '10px 20px',
-                backgroundColor: '#e0e0e0',
-                border: 'none',
-                borderRadius: '4px',
-                cursor: 'pointer',
-                fontSize: '16px'
-              }}
-            >
-              Cancel
-            </button>
-            <button 
-              onClick={confirmLogout}
-              style={{
-                padding: '10px 20px',
-                backgroundColor: '#f44336',
-                color: 'white',
-                border: 'none',
-                borderRadius: '4px',
-                cursor: 'pointer',
-                fontSize: '16px'
-              }}
-            >
-              Logout
-            </button>
+    );
+  }
+
+  return (
+    <div className="book-interview-page">
+      <div className="book-interview-shell">
+        <section className="book-interview-hero">
+          <div className="book-interview-hero-copy">
+            <span className="book-interview-eyebrow">Student onboarding</span>
+            <h1>Book your first interview</h1>
+            <p>
+              Start your journey with a guided interview so the team can understand your goals,
+              expectations, and the best next step for your learning path.
+            </p>
+            <div className="book-interview-hero-actions">
+              <div className="book-interview-user-chip">
+                <span className="book-interview-chip-label">Student</span>
+                <strong>{user.first_name} {user.last_name}</strong>
+              </div>
+              <button className="book-interview-logout" onClick={handleLogoutClick} type="button">
+                <span className="logout-icon">🚪</span>
+                Logout
+              </button>
+            </div>
           </div>
-        </div>
+
+          <div className="book-interview-summary-card">
+            <div className="book-interview-summary-stat">
+              <span>Current stage</span>
+              <strong>Interview booking</strong>
+            </div>
+            <div className="book-interview-summary-stat">
+              <span>Next step</span>
+              <strong>7-day trial after approval</strong>
+            </div>
+            <div className="book-interview-summary-stat">
+              <span>Format</span>
+              <strong>Live Calendly booking</strong>
+            </div>
+          </div>
+        </section>
+
+        <section className="book-interview-content-grid">
+          <div className="book-interview-main-column">
+            <div className="book-interview-info-card primary">
+              <div className="book-interview-card-head">
+                <div>
+                  <span className="book-interview-card-tag">First interview</span>
+                  <h2>Your introduction session</h2>
+                </div>
+              </div>
+              <p>
+                This first conversation helps us understand your academic background, preferred learning style,
+                and what kind of support will help you most.
+              </p>
+              <div className="book-interview-highlights">
+                <div className="book-interview-highlight">
+                  <strong>Personalized review</strong>
+                  <span>Your goals and needs are discussed in detail.</span>
+                </div>
+                <div className="book-interview-highlight">
+                  <strong>Smooth onboarding</strong>
+                  <span>Approved students move into a guided trial experience.</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="book-interview-steps-card">
+              <div className="book-interview-card-head">
+                <div>
+                  <span className="book-interview-card-tag muted">What happens next</span>
+                  <h2>Your booking flow</h2>
+                </div>
+              </div>
+              <div className="book-interview-steps-grid">
+                {PREP_STEPS.map((step, index) => (
+                  <div key={step.title} className="book-interview-step">
+                    <span className="book-interview-step-number">0{index + 1}</span>
+                    <h3>{step.title}</h3>
+                    <p>{step.description}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="book-interview-calendar-card">
+              <div className="book-interview-card-head">
+                <div>
+                  <span className="book-interview-card-tag">Live scheduler</span>
+                  <h2>Select your interview time</h2>
+                </div>
+                <span className="book-interview-calendar-status">
+                  {calendlyScriptLoaded ? 'Calendar ready' : 'Loading calendar'}
+                </span>
+              </div>
+
+              <div className="calendly-container">
+                {calendlyScriptLoaded ? (
+                  <iframe
+                    src={getCalendlyUrl()}
+                    frameBorder="0"
+                    width="100%"
+                    height="760px"
+                    title="Book an Interview"
+                  />
+                ) : (
+                  <div className="calendly-loading">
+                    <div className="loading-spinner" />
+                    <p>Loading booking calendar...</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <aside className="book-interview-side-column">
+            <div className="book-interview-tips-card">
+              <div className="book-interview-card-head">
+                <div>
+                  <span className="book-interview-card-tag muted">Preparation</span>
+                  <h2>Interview tips</h2>
+                </div>
+              </div>
+              <div className="book-interview-tips-list">
+                {INTERVIEW_TIPS.map((tip, index) => (
+                  <div key={tip} className="book-interview-tip-item">
+                    <span>{index + 1}</span>
+                    <p>{tip}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="book-interview-note-card">
+              <h3>Good to know</h3>
+              <ul>
+                <li>Your booking is submitted automatically after the slot is confirmed.</li>
+                <li>You can join using the same email used for your account.</li>
+                <li>After approval, your dashboard will unlock the next onboarding stage.</li>
+              </ul>
+            </div>
+          </aside>
+        </section>
+
+        {autoSubmitting && (
+          <div className="submit-overlay">
+            <div className="submit-overlay-card">
+              <div className="submit-spinner" />
+              <h3>Processing your booking</h3>
+              <p>Please wait while your interview slot is being confirmed.</p>
+            </div>
+          </div>
+        )}
+
+        {showLogoutModal && (
+          <div className="book-interview-modal-backdrop">
+            <div className="book-interview-modal">
+              <h3>Confirm logout</h3>
+              <p>Are you sure you want to leave the booking flow and log out?</p>
+              <div className="book-interview-modal-actions">
+                <button type="button" className="book-interview-modal-btn secondary" onClick={cancelLogout}>
+                  Cancel
+                </button>
+                <button type="button" className="book-interview-modal-btn danger" onClick={confirmLogout}>
+                  Logout
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
-    )}
-  </div>
-);
+    </div>
+  );
 };
 
 export default BookInterview;

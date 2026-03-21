@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import api from '../../services/api';
-import '../styles/InterviewManagement.css';
+import '../styles/TeacherInterviewManagement.css';
 
 const TeacherInterviewManagement = () => {
   const [interviews, setInterviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState({});
-  const [selectedTeacher, setSelectedTeacher] = useState(null);
   const [teacherDetails, setTeacherDetails] = useState(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
@@ -15,6 +15,18 @@ const TeacherInterviewManagement = () => {
   useEffect(() => {
     fetchScheduledInterviews();
   }, []);
+
+  useEffect(() => {
+    if (showDetailsModal) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [showDetailsModal]);
 
   const fetchScheduledInterviews = async () => {
     try {
@@ -639,7 +651,7 @@ const TeacherInterviewManagement = () => {
           </button>
         </div>
 
-        <div className="tab-content">
+        <div className="teacher-tab-content">
           {activeTab === 'personal' && renderPersonalInfo()}
           {activeTab === 'academic' && renderAcademicInfo()}
           {activeTab === 'teaching' && renderTeachingInfo()}
@@ -656,7 +668,7 @@ const TeacherInterviewManagement = () => {
     <div className="teacher-interview-management">
       <h2>Teacher Interview Management</h2>
       
-      <div className="interview-list">
+      <div className="interview-list-card">
         <h3>Scheduled Teacher Interviews</h3>
         {interviews.length === 0 ? (
           <p>No scheduled teacher interviews</p>
@@ -749,27 +761,28 @@ const TeacherInterviewManagement = () => {
       </div>
 
       {/* Teacher Details Modal */}
-      {showDetailsModal && (
-        <div className="modal-overlay">
-          <div className="modal teacher-details-modal">
-            <div className="modal-header">
+      {showDetailsModal && createPortal(
+        <div className="teacher-modal-overlay" onClick={() => setShowDetailsModal(false)}>
+          <div className="teacher-modal teacher-details-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="teacher-modal-header">
               <h3>Teacher Details</h3>
-              <button className="modal-close" onClick={() => setShowDetailsModal(false)}>
+              <button className="teacher-modal-close" onClick={() => setShowDetailsModal(false)}>
                 <i className="material-icons">close</i>
               </button>
             </div>
-            <div className="modal-body">
+            <div className="teacher-modal-body">
               {detailsLoading ? (
                 <div className="loading-state">Loading teacher details...</div>
               ) : (
                 renderTeacherDetails()
               )}
             </div>
-            <div className="modal-footer">
+            <div className="teacher-modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowDetailsModal(false)}>Close</button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

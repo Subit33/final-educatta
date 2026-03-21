@@ -2,8 +2,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useSiteSettings } from '../../context/SiteSettingsContext';
 import EducattaLogo from '../layout/EducattaLogo';
 import '../styles/Register.css';
+
+const TEACHER_STEPS = [
+  { title: 'Basic Info', subtitle: 'Personal details' },
+  { title: 'Teaching', subtitle: 'Expertise & tutoring' },
+  { title: 'Work', subtitle: 'Current employment' },
+  { title: 'Study', subtitle: 'University details' },
+  { title: 'Profile', subtitle: 'Availability & summary' }
+];
 
 const Register = () => {
   const [searchParams] = useSearchParams();
@@ -47,6 +56,7 @@ const Register = () => {
   const [highSchools, setHighSchools] = useState([]);
   const [addressSuggestions, setAddressSuggestions] = useState([]);
   const [showAddressSuggestions, setShowAddressSuggestions] = useState(false);
+  const [teacherStep, setTeacherStep] = useState(0);
   const [isFocused, setIsFocused] = useState({
     email: false,
     password: false,
@@ -79,6 +89,7 @@ const Register = () => {
   });
 
   const { register } = useAuth();
+  const { siteName } = useSiteSettings();
   const navigate = useNavigate();
 
   // Refs for animations (address suggestions only now)
@@ -99,6 +110,12 @@ const Register = () => {
       navigate('/register-choice');
     }
   }, [navigate, searchParams]);
+
+  useEffect(() => {
+    if (formData.role === 'teacher') {
+      setTeacherStep(0);
+    }
+  }, [formData.role]);
 
   // Fetch high schools on component mount
   useEffect(() => {
@@ -248,6 +265,12 @@ const Register = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (isTeacher && !isTeacherLastStep) {
+      handleTeacherNext();
+      return;
+    }
+
     if (formData.password !== formData.confirmPassword) {
       setError('Passwords do not match');
       return;
@@ -280,27 +303,130 @@ const Register = () => {
   const isStudent = formData.role === 'student';
   const isTeacher = formData.role === 'teacher';
 
+  const validateTeacherStep = () => {
+    if (teacherStep === 0) {
+      if (!formData.phone_number.trim() || !formData.date_of_birth || !formData.gender) {
+        return 'Please complete phone number, date of birth, and gender to continue.';
+      }
+    }
+
+    if (teacherStep === 1) {
+      if (formData.teaching_subjects.length === 0) {
+        return 'Please add at least one teaching subject.';
+      }
+      if (formData.tutoring_experience && !formData.tutoring_details.trim()) {
+        return 'Please add your tutoring details.';
+      }
+    }
+
+    if (teacherStep === 2 && formData.currently_working) {
+      if (!formData.current_job.trim() || !String(formData.current_job_hours).trim()) {
+        return 'Please add your current job and weekly hours.';
+      }
+    }
+
+    if (teacherStep === 3 && formData.currently_studying) {
+      if (!formData.university_course.trim() || !formData.study_mode || !String(formData.study_year).trim()) {
+        return 'Please complete your university course, study mode, and current year.';
+      }
+    }
+
+    if (teacherStep === 4) {
+      if (!formData.description.trim() || formData.available_days.length === 0 || !String(formData.max_hours).trim()) {
+        return 'Please complete your profile description, available days, and max tutoring hours.';
+      }
+    }
+
+    return '';
+  };
+
+  const handleTeacherNext = () => {
+    const stepError = validateTeacherStep();
+    if (stepError) {
+      setError(stepError);
+      return;
+    }
+
+    setError('');
+    setTeacherStep((prev) => Math.min(prev + 1, TEACHER_STEPS.length - 1));
+  };
+
+  const handleTeacherBack = () => {
+    setError('');
+    setTeacherStep((prev) => Math.max(prev - 1, 0));
+  };
+
+  const isTeacherLastStep = teacherStep === TEACHER_STEPS.length - 1;
+
   return (
     <div className="register-container">
       {/* Decorative orbs */}
       <div className="orb orb-1"></div>
       <div className="orb orb-2"></div>
       <div className="orb orb-3"></div>
+      <div className="register-grid-pattern"></div>
 
-      <div className="register-card">
-        <div className="register-header">
-          <div className="logo">
-            <EducattaLogo />
+      <div className="register-shell">
+        <div className="register-showcase">
+          <div className="showcase-badge">{isStudent ? 'Student onboarding' : 'Educator onboarding'}</div>
+          <div className="showcase-brand">
+            <EducattaLogo size="large" />
           </div>
-          <h1 className="auth-title">Create Account</h1>
-          <p>Join EduCatta to start your learning journey</p>
+          <h1>{isStudent ? 'Start your learning journey with confidence' : 'Teach, mentor, and grow with a modern tutoring platform'}</h1>
+          <p>
+            {isStudent
+              ? 'Create your account to access interviews, course support, milestones, and a guided academic experience.'
+              : 'Create your educator profile to showcase your strengths, manage tutoring workflows, and connect with students.'}
+          </p>
+
+          <div className="showcase-points">
+            <div className="showcase-point">
+              <span className="point-title">Fast onboarding</span>
+              <span className="point-text">A smoother registration flow with role-specific details.</span>
+            </div>
+            <div className="showcase-point">
+              <span className="point-title">Smart experience</span>
+              <span className="point-text">Built for modern workflows, progress tracking, and clarity.</span>
+            </div>
+            <div className="showcase-point">
+              <span className="point-title">Ready to grow</span>
+              <span className="point-text">Join a platform designed around results, support, and momentum.</span>
+            </div>
+          </div>
+
+          <div className="showcase-footer-links">
+            <Link to="/register-choice">Choose a different path</Link>
+            <Link to="/login">Already have an account?</Link>
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="register-form">
+        <div className="register-card">
+          <div className="register-header">
+            <div className="logo">
+              <EducattaLogo />
+            </div>
+            <div className="auth-badge">{isStudent ? 'Student account' : 'Educator account'}</div>
+            <h1 className="auth-title">Create Account</h1>
+            <p>Fill in your details to create your {siteName} account.</p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="register-form">
           {error && (
             <div className="error-message">
               <i className="fas fa-exclamation-circle"></i>
               {error}
+            </div>
+          )}
+
+          {isTeacher && (
+            <div className="teacher-steps">
+              <div className="teacher-steps-header">
+                <strong>Step {teacherStep + 1} of {TEACHER_STEPS.length}</strong>
+                <span>{TEACHER_STEPS[teacherStep].title} · {TEACHER_STEPS[teacherStep].subtitle}</span>
+              </div>
+              <div className="teacher-steps-track" aria-hidden="true">
+                <span style={{ width: `${((teacherStep + 1) / TEACHER_STEPS.length) * 100}%` }} />
+              </div>
             </div>
           )}
 
@@ -547,494 +673,540 @@ const Register = () => {
 
           {isTeacher && (
             <>
-              <div className="form-group">
-                <label htmlFor="phone_number">Phone Number</label>
-                <div className={`input-container ${isFocused.phone_number ? 'focused' : ''}`}>
-                  <input
-                    type="tel"
-                    id="phone_number"
-                    name="phone_number"
-                    className="form-input"
-                    value={formData.phone_number}
-                    onChange={handleChange}
-                    onFocus={handleChange}
-                    onBlur={handleBlur}
-                    required
-                    placeholder="Enter your phone number"
-                  />
-                  <div className="input-icon">
-                    <i className="fas fa-phone"></i>
-                  </div>
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="date_of_birth">Date of Birth</label>
-                <div className={`input-container ${isFocused.date_of_birth ? 'focused' : ''}`}>
-                  <input
-                    type="date"
-                    id="date_of_birth"
-                    name="date_of_birth"
-                    className="form-input"
-                    value={formData.date_of_birth}
-                    onChange={handleChange}
-                    onFocus={handleChange}
-                    onBlur={handleBlur}
-                    required
-                  />
-                  <div className="input-icon">
-                    <i className="fas fa-calendar"></i>
-                  </div>
-                </div>
-              </div>
-
-              <div className="form-row">
-                <div className="form-group">
-                  <label htmlFor="gender">Gender</label>
-                  <div className={`input-container ${isFocused.gender ? 'focused' : ''}`}>
-                    <select
-                      id="gender"
-                      name="gender"
-                      className="form-input"
-                      value={formData.gender}
-                      onChange={handleChange}
-                      onFocus={handleChange}
-                      onBlur={handleBlur}
-                      required
-                    >
-                      <option value="">Gender</option>
-                      <option value="male">Male</option>
-                      <option value="female">Female</option>
-                      <option value="other">Other</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="qualification">Qualification</label>
-                <div className={`input-container ${isFocused.qualification ? 'focused' : ''}`}>
-                  <input
-                    type="text"
-                    id="qualification"
-                    name="qualification"
-                    className="form-input"
-                    value={formData.qualification}
-                    onChange={handleChange}
-                    onFocus={handleChange}
-                    onBlur={handleBlur}
-                    placeholder="Enter your qualification"
-                  />
-                  <div className="input-icon">
-                    <i className="fas fa-certificate"></i>
-                  </div>
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="atar_score">ATAR Score</label>
-                <div className={`input-container ${isFocused.atar_score ? 'focused' : ''}`}>
-                  <input
-                    type="text"
-                    id="atar_score"
-                    name="atar_score"
-                    className="form-input"
-                    value={formData.atar_score}
-                    onChange={handleChange}
-                    onFocus={handleChange}
-                    onBlur={handleBlur}
-                    placeholder="N/A if you did not receive an ATAR score"
-                  />
-                  <div className="input-icon">
-                    <i className="fas fa-chart-line"></i>
-                  </div>
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="academic_awards">Academic Awards</label>
-                <div className={`input-container ${isFocused.academic_awards ? 'focused' : ''}`}>
-                  <textarea
-                    id="academic_awards"
-                    name="academic_awards"
-                    className="form-input"
-                    value={formData.academic_awards}
-                    onChange={handleChange}
-                    onFocus={handleChange}
-                    onBlur={handleBlur}
-                    placeholder="E.g., DUX, Distinction, Subject Awards"
-                    rows="3"
-                  />
-                  <div className="input-icon textarea-icon">
-                    <i className="fas fa-award"></i>
-                  </div>
-                </div>
-              </div>
-
-              {/* Teaching Subjects Input - Replaced Dropdown */}
-              <div className="form-group">
-                <label htmlFor="teaching_subjects">What subjects would you like to teach? (comma-separated)</label>
-                <div className={`input-container ${isFocused.teaching_subjects ? 'focused' : ''}`}>
-                  <input
-                    type="text"
-                    id="teaching_subjects"
-                    name="teaching_subjects"
-                    className="form-input"
-                    value={formData.teaching_subjects.join(', ')} // Join array for display
-                    onChange={handleChange}
-                    onFocus={handleChange}
-                    onBlur={handleBlur}
-                    placeholder="e.g., Primary (1-6) Maths, Secondary (7-12) English"
-                  />
-                  <div className="input-icon">
-                    <i className="fas fa-book"></i>
-                  </div>
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="tutoring_experience">Any tutoring experience?</label>
-                <div className={`input-container ${isFocused.tutoring_experience ? 'focused' : ''}`}>
-                  <div className="radio-group">
-                    <label className="radio-label">
-                      <input
-                        type="radio"
-                        name="tutoring_experience"
-                        value="yes"
-                        checked={formData.tutoring_experience === true}
-                        onChange={() => setFormData({ ...formData, tutoring_experience: true })}
-                      />
-                      <span>Yes</span>
-                    </label>
-                    <label className="radio-label">
-                      <input
-                        type="radio"
-                        name="tutoring_experience"
-                        value="no"
-                        checked={formData.tutoring_experience === false}
-                        onChange={() => setFormData({ ...formData, tutoring_experience: false })}
-                      />
-                      <span>No</span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              {formData.tutoring_experience && (
-                <div className="form-group">
-                  <label htmlFor="tutoring_details">If so, please detail.</label>
-                  <div className={`input-container ${isFocused.tutoring_details ? 'focused' : ''}`}>
-                    <textarea
-                      id="tutoring_details"
-                      name="tutoring_details"
-                      className="form-input"
-                      value={formData.tutoring_details}
-                      onChange={handleChange}
-                      onFocus={handleChange}
-                      onBlur={handleBlur}
-                      placeholder="Describe your tutoring experience"
-                      rows="3"
-                    />
-                    <div className="input-icon textarea-icon">
-                      <i className="fas fa-pen"></i>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="form-group">
-                <label htmlFor="currently_working">Are you currently working elsewhere?</label>
-                <div className={`input-container ${isFocused.currently_working ? 'focused' : ''}`}>
-                  <div className="radio-group">
-                    <label className="radio-label">
-                      <input
-                        type="radio"
-                        name="currently_working"
-                        value="yes"
-                        checked={formData.currently_working === true}
-                        onChange={() => setFormData({ ...formData, currently_working: true })}
-                      />
-                      <span>Yes</span>
-                    </label>
-                    <label className="radio-label">
-                      <input
-                        type="radio"
-                        name="currently_working"
-                        value="no"
-                        checked={formData.currently_working === false}
-                        onChange={() => setFormData({ ...formData, currently_working: false })}
-                      />
-                      <span>No</span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              {formData.currently_working && (
+              {teacherStep === 0 && (
                 <>
                   <div className="form-group">
-                    <label htmlFor="current_job">If so, what job?</label>
-                    <div className={`input-container ${isFocused.current_job ? 'focused' : ''}`}>
+                    <label htmlFor="phone_number">Phone Number</label>
+                    <div className={`input-container ${isFocused.phone_number ? 'focused' : ''}`}>
                       <input
-                        type="text"
-                        id="current_job"
-                        name="current_job"
+                        type="tel"
+                        id="phone_number"
+                        name="phone_number"
                         className="form-input"
-                        value={formData.current_job}
+                        value={formData.phone_number}
                         onChange={handleChange}
                         onFocus={handleChange}
                         onBlur={handleBlur}
-                        placeholder="Enter your job title"
+                        required
+                        placeholder="Enter your phone number"
                       />
                       <div className="input-icon">
-                        <i className="fas fa-briefcase"></i>
+                        <i className="fas fa-phone"></i>
                       </div>
                     </div>
                   </div>
-                  <div className="form-row">
-                    <div className="form-group">
-                      <label htmlFor="current_job_duration">How long have you been there?</label>
-                      <div className={`input-container ${isFocused.current_job_duration ? 'focused' : ''}`}>
-                        <input
-                          type="text"
-                          id="current_job_duration"
-                          name="current_job_duration"
-                          className="form-input"
-                          value={formData.current_job_duration}
-                          onChange={handleChange}
-                          onFocus={handleChange}
-                          onBlur={handleBlur}
-                          placeholder="e.g., 2 years"
-                        />
-                        <div className="input-icon">
-                          <i className="fas fa-clock"></i>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="form-group">
-                      <label htmlFor="current_job_hours">How many hours are you working a week?</label>
-                      <div className={`input-container ${isFocused.current_job_hours ? 'focused' : ''}`}>
-                        <input
-                          type="number"
-                          id="current_job_hours"
-                          name="current_job_hours"
-                          className="form-input"
-                          value={formData.current_job_hours}
-                          onChange={handleChange}
-                          onFocus={handleChange}
-                          onBlur={handleBlur}
-                          placeholder="e.g., 20"
-                          min="0"
-                        />
-                        <div className="input-icon">
-                          <i className="fas fa-business-time"></i>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </>
-              )}
 
-              <div className="form-group">
-                <label htmlFor="currently_studying">Are you currently studying at university?</label>
-                <div className={`input-container ${isFocused.currently_studying ? 'focused' : ''}`}>
-                  <div className="radio-group">
-                    <label className="radio-label">
-                      <input
-                        type="radio"
-                        name="currently_studying"
-                        value="yes"
-                        checked={formData.currently_studying === true}
-                        onChange={() => setFormData({ ...formData, currently_studying: true })}
-                      />
-                      <span>Yes</span>
-                    </label>
-                    <label className="radio-label">
-                      <input
-                        type="radio"
-                        name="currently_studying"
-                        value="no"
-                        checked={formData.currently_studying === false}
-                        onChange={() => setFormData({ ...formData, currently_studying: false })}
-                      />
-                      <span>No</span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              {formData.currently_studying && (
-                <>
                   <div className="form-group">
-                    <label htmlFor="university_course">If so, what course?</label>
-                    <div className={`input-container ${isFocused.university_course ? 'focused' : ''}`}>
+                    <label htmlFor="date_of_birth">Date of Birth</label>
+                    <div className={`input-container ${isFocused.date_of_birth ? 'focused' : ''}`}>
                       <input
-                        type="text"
-                        id="university_course"
-                        name="university_course"
+                        type="date"
+                        id="date_of_birth"
+                        name="date_of_birth"
                         className="form-input"
-                        value={formData.university_course}
+                        value={formData.date_of_birth}
                         onChange={handleChange}
                         onFocus={handleChange}
                         onBlur={handleBlur}
-                        placeholder="Enter your course"
+                        required
                       />
                       <div className="input-icon">
-                        <i className="fas fa-graduation-cap"></i>
+                        <i className="fas fa-calendar"></i>
                       </div>
                     </div>
                   </div>
+
                   <div className="form-row">
                     <div className="form-group">
-                      <label htmlFor="study_mode">Full time or part time?</label>
-                      <div className={`input-container ${isFocused.study_mode ? 'focused' : ''}`}>
+                      <label htmlFor="gender">Gender</label>
+                      <div className={`input-container ${isFocused.gender ? 'focused' : ''}`}>
                         <select
-                          id="study_mode"
-                          name="study_mode"
+                          id="gender"
+                          name="gender"
                           className="form-input"
-                          value={formData.study_mode}
+                          value={formData.gender}
                           onChange={handleChange}
                           onFocus={handleChange}
                           onBlur={handleBlur}
+                          required
                         >
-                          <option value="">Select</option>
-                          <option value="full-time">Full time</option>
-                          <option value="part-time">Part time</option>
+                          <option value="">Gender</option>
+                          <option value="male">Male</option>
+                          <option value="female">Female</option>
+                          <option value="other">Other</option>
                         </select>
-                        <div className="input-icon">
-                          <i className="fas fa-user-clock"></i>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="form-group">
-                      <label htmlFor="study_year">What year are you currently in?</label>
-                      <div className={`input-container ${isFocused.study_year ? 'focused' : ''}`}>
-                        <input
-                          type="number"
-                          id="study_year"
-                          name="study_year"
-                          className="form-input"
-                          value={formData.study_year}
-                          onChange={handleChange}
-                          onFocus={handleChange}
-                          onBlur={handleBlur}
-                          placeholder="e.g., 2"
-                          min="1"
-                        />
-                        <div className="input-icon">
-                          <i className="fas fa-calendar-alt"></i>
-                        </div>
                       </div>
                     </div>
                   </div>
                 </>
               )}
 
-              <div className="form-group">
-                <label htmlFor="description">Write a short description as to why we should choose you to be a tutor with us.</label>
-                <div className={`input-container ${isFocused.description ? 'focused' : ''}`}>
-                  <textarea
-                    id="description"
-                    name="description"
-                    className="form-input"
-                    value={formData.description}
-                    onChange={handleChange}
-                    onFocus={handleChange}
-                    onBlur={handleBlur}
-                    placeholder="Tell us why you'd be a great tutor"
-                    rows="4"
-                  />
-                  <div className="input-icon textarea-icon">
-                    <i className="fas fa-pen"></i>
+              {teacherStep === 1 && (
+                <>
+                  <div className="form-group">
+                    <label htmlFor="qualification">Qualification</label>
+                    <div className={`input-container ${isFocused.qualification ? 'focused' : ''}`}>
+                      <input
+                        type="text"
+                        id="qualification"
+                        name="qualification"
+                        className="form-input"
+                        value={formData.qualification}
+                        onChange={handleChange}
+                        onFocus={handleChange}
+                        onBlur={handleBlur}
+                        placeholder="Enter your qualification"
+                      />
+                      <div className="input-icon">
+                        <i className="fas fa-certificate"></i>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
 
-              <div className="form-group">
-                <label htmlFor="how_hear_about_us">How did you hear about us?</label>
-                <div className={`input-container ${isFocused.how_hear_about_us ? 'focused' : ''}`}>
-                  <select
-                    id="how_hear_about_us"
-                    name="how_hear_about_us"
-                    className="form-input"
-                    value={formData.how_hear_about_us}
-                    onChange={handleChange}
-                    onFocus={handleChange}
-                    onBlur={handleBlur}
-                  >
-                    <option value="">Select an option</option>
-                    <option value="social_media">Social Media</option>
-                    <option value="friend">Friend or Colleague</option>
-                    <option value="search_engine">Search Engine</option>
-                    <option value="advertisement">Advertisement</option>
-                    <option value="other">Other</option>
-                  </select>
-                  <div className="input-icon">
-                    <i className="fas fa-info-circle"></i>
+                  <div className="form-group">
+                    <label htmlFor="atar_score">ATAR Score</label>
+                    <div className={`input-container ${isFocused.atar_score ? 'focused' : ''}`}>
+                      <input
+                        type="text"
+                        id="atar_score"
+                        name="atar_score"
+                        className="form-input"
+                        value={formData.atar_score}
+                        onChange={handleChange}
+                        onFocus={handleChange}
+                        onBlur={handleBlur}
+                        placeholder="N/A if you did not receive an ATAR score"
+                      />
+                      <div className="input-icon">
+                        <i className="fas fa-chart-line"></i>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
 
-              {/* Available Days Input - Replaced Dropdown */}
-              <div className="form-group">
-                <label htmlFor="available_days">Available days to tutor (comma-separated)</label>
-                <div className={`input-container ${isFocused.available_days ? 'focused' : ''}`}>
-                  <input
-                    type="text"
-                    id="available_days"
-                    name="available_days"
-                    className="form-input"
-                    value={formData.available_days.join(', ')} // Join array for display
-                    onChange={handleChange}
-                    onFocus={handleChange}
-                    onBlur={handleBlur}
-                    placeholder="e.g., Monday, Wednesday, Friday"
-                  />
-                  <div className="input-icon">
-                    <i className="fas fa-calendar-day"></i>
+                  <div className="form-group">
+                    <label htmlFor="academic_awards">Academic Awards</label>
+                    <div className={`input-container ${isFocused.academic_awards ? 'focused' : ''}`}>
+                      <textarea
+                        id="academic_awards"
+                        name="academic_awards"
+                        className="form-input"
+                        value={formData.academic_awards}
+                        onChange={handleChange}
+                        onFocus={handleChange}
+                        onBlur={handleBlur}
+                        placeholder="E.g., DUX, Distinction, Subject Awards"
+                        rows="3"
+                      />
+                      <div className="input-icon textarea-icon">
+                        <i className="fas fa-award"></i>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
 
-              <div className="form-group">
-                <label htmlFor="max_hours">Maximum capacity of hours tutoring</label>
-                <div className={`input-container ${isFocused.max_hours ? 'focused' : ''}`}>
-                  <input
-                    type="number"
-                    id="max_hours"
-                    name="max_hours"
-                    className="form-input"
-                    value={formData.max_hours}
-                    onChange={handleChange}
-                    onFocus={handleChange}
-                    onBlur={handleBlur}
-                    placeholder="We strongly recommend that you select at least 10 hours"
-                    min="0"
-                  />
-                  <div className="input-icon">
-                    <i className="fas fa-clock"></i>
+                  <div className="form-group">
+                    <label htmlFor="teaching_subjects">What subjects would you like to teach? (comma-separated)</label>
+                    <div className={`input-container ${isFocused.teaching_subjects ? 'focused' : ''}`}>
+                      <input
+                        type="text"
+                        id="teaching_subjects"
+                        name="teaching_subjects"
+                        className="form-input"
+                        value={formData.teaching_subjects.join(', ')}
+                        onChange={handleChange}
+                        onFocus={handleChange}
+                        onBlur={handleBlur}
+                        placeholder="e.g., Primary (1-6) Maths, Secondary (7-12) English"
+                      />
+                      <div className="input-icon">
+                        <i className="fas fa-book"></i>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
+
+                  <div className="form-group">
+                    <label htmlFor="tutoring_experience">Any tutoring experience?</label>
+                    <div className={`input-container ${isFocused.tutoring_experience ? 'focused' : ''}`}>
+                      <div className="radio-group">
+                        <label className="radio-label">
+                          <input
+                            type="radio"
+                            name="tutoring_experience"
+                            value="yes"
+                            checked={formData.tutoring_experience === true}
+                            onChange={() => setFormData({ ...formData, tutoring_experience: true })}
+                          />
+                          <span>Yes</span>
+                        </label>
+                        <label className="radio-label">
+                          <input
+                            type="radio"
+                            name="tutoring_experience"
+                            value="no"
+                            checked={formData.tutoring_experience === false}
+                            onChange={() => setFormData({ ...formData, tutoring_experience: false })}
+                          />
+                          <span>No</span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+
+                  {formData.tutoring_experience && (
+                    <div className="form-group">
+                      <label htmlFor="tutoring_details">If so, please detail.</label>
+                      <div className={`input-container ${isFocused.tutoring_details ? 'focused' : ''}`}>
+                        <textarea
+                          id="tutoring_details"
+                          name="tutoring_details"
+                          className="form-input"
+                          value={formData.tutoring_details}
+                          onChange={handleChange}
+                          onFocus={handleChange}
+                          onBlur={handleBlur}
+                          placeholder="Describe your tutoring experience"
+                          rows="3"
+                        />
+                        <div className="input-icon textarea-icon">
+                          <i className="fas fa-pen"></i>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {teacherStep === 2 && (
+                <>
+                  <div className="form-group">
+                    <label htmlFor="currently_working">Are you currently working elsewhere?</label>
+                    <div className={`input-container ${isFocused.currently_working ? 'focused' : ''}`}>
+                      <div className="radio-group">
+                        <label className="radio-label">
+                          <input
+                            type="radio"
+                            name="currently_working"
+                            value="yes"
+                            checked={formData.currently_working === true}
+                            onChange={() => setFormData({ ...formData, currently_working: true })}
+                          />
+                          <span>Yes</span>
+                        </label>
+                        <label className="radio-label">
+                          <input
+                            type="radio"
+                            name="currently_working"
+                            value="no"
+                            checked={formData.currently_working === false}
+                            onChange={() => setFormData({ ...formData, currently_working: false })}
+                          />
+                          <span>No</span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+
+                  {formData.currently_working && (
+                    <>
+                      <div className="form-group">
+                        <label htmlFor="current_job">If so, what job?</label>
+                        <div className={`input-container ${isFocused.current_job ? 'focused' : ''}`}>
+                          <input
+                            type="text"
+                            id="current_job"
+                            name="current_job"
+                            className="form-input"
+                            value={formData.current_job}
+                            onChange={handleChange}
+                            onFocus={handleChange}
+                            onBlur={handleBlur}
+                            placeholder="Enter your job title"
+                          />
+                          <div className="input-icon">
+                            <i className="fas fa-briefcase"></i>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="form-row">
+                        <div className="form-group">
+                          <label htmlFor="current_job_duration">How long have you been there?</label>
+                          <div className={`input-container ${isFocused.current_job_duration ? 'focused' : ''}`}>
+                            <input
+                              type="text"
+                              id="current_job_duration"
+                              name="current_job_duration"
+                              className="form-input"
+                              value={formData.current_job_duration}
+                              onChange={handleChange}
+                              onFocus={handleChange}
+                              onBlur={handleBlur}
+                              placeholder="e.g., 2 years"
+                            />
+                            <div className="input-icon">
+                              <i className="fas fa-clock"></i>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="form-group">
+                          <label htmlFor="current_job_hours">How many hours are you working a week?</label>
+                          <div className={`input-container ${isFocused.current_job_hours ? 'focused' : ''}`}>
+                            <input
+                              type="number"
+                              id="current_job_hours"
+                              name="current_job_hours"
+                              className="form-input"
+                              value={formData.current_job_hours}
+                              onChange={handleChange}
+                              onFocus={handleChange}
+                              onBlur={handleBlur}
+                              placeholder="e.g., 20"
+                              min="0"
+                            />
+                            <div className="input-icon">
+                              <i className="fas fa-business-time"></i>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </>
+              )}
+
+              {teacherStep === 3 && (
+                <>
+                  <div className="form-group">
+                    <label htmlFor="currently_studying">Are you currently studying at university?</label>
+                    <div className={`input-container ${isFocused.currently_studying ? 'focused' : ''}`}>
+                      <div className="radio-group">
+                        <label className="radio-label">
+                          <input
+                            type="radio"
+                            name="currently_studying"
+                            value="yes"
+                            checked={formData.currently_studying === true}
+                            onChange={() => setFormData({ ...formData, currently_studying: true })}
+                          />
+                          <span>Yes</span>
+                        </label>
+                        <label className="radio-label">
+                          <input
+                            type="radio"
+                            name="currently_studying"
+                            value="no"
+                            checked={formData.currently_studying === false}
+                            onChange={() => setFormData({ ...formData, currently_studying: false })}
+                          />
+                          <span>No</span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+
+                  {formData.currently_studying && (
+                    <>
+                      <div className="form-group">
+                        <label htmlFor="university_course">If so, what course?</label>
+                        <div className={`input-container ${isFocused.university_course ? 'focused' : ''}`}>
+                          <input
+                            type="text"
+                            id="university_course"
+                            name="university_course"
+                            className="form-input"
+                            value={formData.university_course}
+                            onChange={handleChange}
+                            onFocus={handleChange}
+                            onBlur={handleBlur}
+                            placeholder="Enter your course"
+                          />
+                          <div className="input-icon">
+                            <i className="fas fa-graduation-cap"></i>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="form-row">
+                        <div className="form-group">
+                          <label htmlFor="study_mode">Full time or part time?</label>
+                          <div className={`input-container ${isFocused.study_mode ? 'focused' : ''}`}>
+                            <select
+                              id="study_mode"
+                              name="study_mode"
+                              className="form-input"
+                              value={formData.study_mode}
+                              onChange={handleChange}
+                              onFocus={handleChange}
+                              onBlur={handleBlur}
+                            >
+                              <option value="">Select</option>
+                              <option value="full-time">Full time</option>
+                              <option value="part-time">Part time</option>
+                            </select>
+                            <div className="input-icon">
+                              <i className="fas fa-user-clock"></i>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="form-group">
+                          <label htmlFor="study_year">What year are you currently in?</label>
+                          <div className={`input-container ${isFocused.study_year ? 'focused' : ''}`}>
+                            <input
+                              type="number"
+                              id="study_year"
+                              name="study_year"
+                              className="form-input"
+                              value={formData.study_year}
+                              onChange={handleChange}
+                              onFocus={handleChange}
+                              onBlur={handleBlur}
+                              placeholder="e.g., 2"
+                              min="1"
+                            />
+                            <div className="input-icon">
+                              <i className="fas fa-calendar-alt"></i>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </>
+              )}
+
+              {teacherStep === 4 && (
+                <>
+                  <div className="form-group">
+                    <label htmlFor="description">Write a short description as to why we should choose you to be a tutor with us.</label>
+                    <div className={`input-container ${isFocused.description ? 'focused' : ''}`}>
+                      <textarea
+                        id="description"
+                        name="description"
+                        className="form-input"
+                        value={formData.description}
+                        onChange={handleChange}
+                        onFocus={handleChange}
+                        onBlur={handleBlur}
+                        placeholder="Tell us why you'd be a great tutor"
+                        rows="4"
+                      />
+                      <div className="input-icon textarea-icon">
+                        <i className="fas fa-pen"></i>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label htmlFor="how_hear_about_us">How did you hear about us?</label>
+                    <div className={`input-container ${isFocused.how_hear_about_us ? 'focused' : ''}`}>
+                      <select
+                        id="how_hear_about_us"
+                        name="how_hear_about_us"
+                        className="form-input"
+                        value={formData.how_hear_about_us}
+                        onChange={handleChange}
+                        onFocus={handleChange}
+                        onBlur={handleBlur}
+                      >
+                        <option value="">Select an option</option>
+                        <option value="social_media">Social Media</option>
+                        <option value="friend">Friend or Colleague</option>
+                        <option value="search_engine">Search Engine</option>
+                        <option value="advertisement">Advertisement</option>
+                        <option value="other">Other</option>
+                      </select>
+                      <div className="input-icon">
+                        <i className="fas fa-info-circle"></i>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label htmlFor="available_days">Available days to tutor (comma-separated)</label>
+                    <div className={`input-container ${isFocused.available_days ? 'focused' : ''}`}>
+                      <input
+                        type="text"
+                        id="available_days"
+                        name="available_days"
+                        className="form-input"
+                        value={formData.available_days.join(', ')}
+                        onChange={handleChange}
+                        onFocus={handleChange}
+                        onBlur={handleBlur}
+                        placeholder="e.g., Monday, Wednesday, Friday"
+                      />
+                      <div className="input-icon">
+                        <i className="fas fa-calendar-day"></i>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label htmlFor="max_hours">Maximum capacity of hours tutoring</label>
+                    <div className={`input-container ${isFocused.max_hours ? 'focused' : ''}`}>
+                      <input
+                        type="number"
+                        id="max_hours"
+                        name="max_hours"
+                        className="form-input"
+                        value={formData.max_hours}
+                        onChange={handleChange}
+                        onFocus={handleChange}
+                        onBlur={handleBlur}
+                        placeholder="We strongly recommend that you select at least 10 hours"
+                        min="0"
+                      />
+                      <div className="input-icon">
+                        <i className="fas fa-clock"></i>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
             </>
           )}
 
           <div className="form-group">
-            <button type="submit" className="register-button" disabled={loading}>
-              {loading ? (
-                <>
-                  <i className="fas fa-spinner fa-spin"></i>
-                  Creating Account...
-                </>
-              ) : (
-                `Create ${isStudent ? 'Student' : 'Teacher'} Account`
-              )}
-            </button>
+            {isTeacher ? (
+              <div className="teacher-step-actions">
+                {teacherStep > 0 && (
+                  <button type="button" className="register-button secondary" onClick={handleTeacherBack}>
+                    Back
+                  </button>
+                )}
+                {!isTeacherLastStep ? (
+                  <button type="button" className="register-button" onClick={handleTeacherNext}>
+                    Next Step
+                  </button>
+                ) : (
+                  <button type="submit" className="register-button" disabled={loading}>
+                    {loading ? (
+                      <>
+                        <i className="fas fa-spinner fa-spin"></i>
+                        Creating Account...
+                      </>
+                    ) : (
+                      'Create Teacher Account'
+                    )}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <button type="submit" className="register-button" disabled={loading}>
+                {loading ? (
+                  <>
+                    <i className="fas fa-spinner fa-spin"></i>
+                    Creating Account...
+                  </>
+                ) : (
+                  'Create Student Account'
+                )}
+              </button>
+            )}
           </div>
-        </form>
+          </form>
 
-        <div className="auth-links">
-          <p>Already have an account? <Link to="/login">Sign in</Link></p>
+          <div className="auth-links">
+            <p>Already have an account? <Link to="/login">Sign in</Link></p>
+            <p>Want a different role? <Link to="/register-choice">Change role</Link></p>
+          </div>
         </div>
       </div>
     </div>

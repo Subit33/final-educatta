@@ -1,6 +1,38 @@
 // controllers/settingsController.js
 const db = require('../config/db');
 
+// Get public general settings
+const getPublicGeneralSettings = async (req, res) => {
+  try {
+    const query = `
+      SELECT setting_key, setting_value
+      FROM public.system_settings
+      WHERE setting_key LIKE 'general_%'
+      ORDER BY setting_key
+    `;
+
+    const result = await db.query(query);
+
+    const settings = {
+      site_name: 'EduCatta',
+      site_description: 'Educational Management System',
+      contact_email: 'admin@educatta.com',
+      timezone: 'UTC',
+      date_format: 'DD/MM/YYYY',
+      time_format: '24h'
+    };
+
+    result.rows.forEach((setting) => {
+      settings[setting.setting_key.replace('general_', '')] = setting.setting_value;
+    });
+
+    res.json({ general: settings });
+  } catch (error) {
+    console.error('Error fetching public general settings:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
 // Get all system settings
 const getSettings = async (req, res) => {
   try {
@@ -137,6 +169,7 @@ const updateUserPreferences = async (req, res) => {
 };
 
 module.exports = {
+  getPublicGeneralSettings,
   getSettings,
   updateSettings,
   getUserPreferences,

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useSiteSettings } from '../../context/SiteSettingsContext';
 import EducattaLogo from './EducattaLogo';
 import './Sidebar.css';
 
@@ -8,6 +9,7 @@ const Sidebar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { logout, user } = useAuth();
+  const { siteName } = useSiteSettings();
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
 
@@ -148,45 +150,108 @@ const Sidebar = () => {
         },
       ];
     } else {
-      // Default student menu
-      return [
-        { 
-          id: 'home', 
-          label: 'Home', 
+      const studentStatus = localStorage.getItem('studentStatus') || 'pending';
+      const profileCompleted = localStorage.getItem('profileCompleted') === 'true';
+      const hasScheduledSecondInterview = localStorage.getItem('hasScheduledSecondInterview') === 'true';
+
+      const items = [
+        {
+          id: 'home',
+          label: 'Home',
           icon: '🏠',
           path: '/student/dashboard'
-        },
-        { 
-          id: 'interview', 
-          label: 'Interview', 
+        }
+      ];
+
+      if (studentStatus === 'pending' || studentStatus === 'interview_scheduled') {
+        items.push({
+          id: 'interview',
+          label: 'Interview',
           icon: '🗓️',
           path: '/student/book-interview'
-        },
-        { 
-          id: 'profile', 
-          label: 'Complete Profile', 
-          icon: '📝',
-          path: '/student/complete-profile'
-        },
-        { 
-          id: 'learning', 
-          label: 'Learning Management', 
-          icon: '📚',
-          path: '/student/learning'
-        },
-        { 
-          id: 'tutoring', 
-          label: 'Tutoring Data', 
-          icon: '📊',
-          path: '/student/tutoring'
-        },
-        { 
-          id: 'account', 
-          label: 'Account Information', 
-          icon: '👤',
-          path: '/student/account'
-        },
-      ];
+        });
+      }
+
+      if (studentStatus === 'payment_pending') {
+        items.push(
+          {
+            id: 'payment',
+            label: 'Enrollment Payment',
+            icon: '💳',
+            path: '/student/payment'
+          },
+          {
+            id: 'account',
+            label: 'Account',
+            icon: '👤',
+            path: '/student/account'
+          }
+        );
+      }
+
+      if (studentStatus === 'trial' || studentStatus === 'pending_approval') {
+        if (!profileCompleted) {
+          items.push({
+            id: 'profile',
+            label: 'Complete Profile',
+            icon: '📝',
+            path: '/student/complete-profile'
+          });
+        }
+
+        items.push(
+          {
+            id: 'learning',
+            label: 'Learning',
+            icon: '📚',
+            path: '/student/learning'
+          },
+          {
+            id: 'tutoring',
+            label: 'Progress',
+            icon: '📊',
+            path: '/student/tutoring'
+          },
+          {
+            id: 'account',
+            label: 'Account',
+            icon: '👤',
+            path: '/student/account'
+          }
+        );
+
+        items.push({
+          id: 'interview-details',
+          label: hasScheduledSecondInterview ? 'Interview Details' : 'Second Interview',
+          icon: '🗓️',
+          path: hasScheduledSecondInterview ? '/student/interview-details' : '/student/book-second-interview'
+        });
+      }
+
+      if (studentStatus === 'active' || studentStatus === 'paid') {
+        items.push(
+          {
+            id: 'learning',
+            label: 'Learning',
+            icon: '📚',
+            path: '/student/learning'
+          },
+          {
+            id: 'tutoring',
+            label: 'Progress',
+            icon: '📊',
+            path: '/student/tutoring'
+          },
+          {
+            id: 'account',
+            label: 'Account',
+            icon: '👤',
+            path: '/student/account'
+          }
+        );
+      }
+
+      return items;
     }
   };
 
@@ -229,7 +294,7 @@ const Sidebar = () => {
       <div className="sidebar-header">
         <div className="logo-container">
           <EducattaLogo size={isCollapsed ? 'small' : 'medium'} />
-          {!isCollapsed && <span className="logo-text">EduCatta</span>}
+          {!isCollapsed && <span className="logo-text">{siteName}</span>}
         </div>
         <button className="toggle-btn" onClick={toggleSidebar} aria-label="Toggle Sidebar">
           <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">

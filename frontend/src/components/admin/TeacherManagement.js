@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import api from '../../services/api';
 import '../styles/TeacherManagement.css';
 
@@ -15,6 +15,7 @@ const TeacherManagement = () => {
   const [selectedTeacher, setSelectedTeacher] = useState(null);
   const [teacherDetails, setTeacherDetails] = useState(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
+  const [detailsSource, setDetailsSource] = useState('all');
 
   // UI State
   const [activeTab, setActiveTab] = useState('pending');
@@ -27,7 +28,7 @@ const TeacherManagement = () => {
   const [totalPages, setTotalPages] = useState(1);
 
   // Fetch pending teachers
-  const fetchPendingTeachers = async () => {
+  const fetchPendingTeachers = useCallback(async () => {
     try {
       setPendingLoading(true);
       const response = await api.get('/admin/teachers/pending');
@@ -37,10 +38,10 @@ const TeacherManagement = () => {
     } finally {
       setPendingLoading(false);
     }
-  };
+  }, []);
 
   // Fetch all teachers with pagination and filtering
-  const fetchAllTeachers = async () => {
+  const fetchAllTeachers = useCallback(async () => {
     try {
       setAllLoading(true);
       const response = await api.get('/admin/teachers/all', {
@@ -58,12 +59,13 @@ const TeacherManagement = () => {
     } finally {
       setAllLoading(false);
     }
-  };
+  }, [currentPage, searchTerm, statusFilter]);
 
   // Fetch teacher details
-  const fetchTeacherDetails = async (teacherId) => {
+  const fetchTeacherDetails = async (teacherId, source = 'all') => {
     try {
       setDetailsLoading(true);
+      setDetailsSource(source);
       const response = await api.get(`/admin/teachers/${teacherId}`);
       setTeacherDetails(response.data);
       setShowDetailsModal(true);
@@ -80,7 +82,7 @@ const TeacherManagement = () => {
     } else {
       fetchAllTeachers();
     }
-  }, [activeTab, currentPage, searchTerm, statusFilter]);
+  }, [activeTab, fetchAllTeachers, fetchPendingTeachers]);
 
   const handleApproveTeacher = async (teacherId) => {
     try {
@@ -147,6 +149,77 @@ const TeacherManagement = () => {
     setCurrentPage(1); // Reset to first page when filtering
   };
 
+  const handleApproveFromDetails = async () => {
+    if (!teacherDetails?.id) return;
+    await handleApproveTeacher(teacherDetails.id);
+    setShowDetailsModal(false);
+    setTeacherDetails(null);
+  };
+
+  const handleRejectFromDetails = async () => {
+    if (!teacherDetails?.id) return;
+    await handleRejectTeacher(teacherDetails.id);
+    setShowDetailsModal(false);
+    setTeacherDetails(null);
+  };
+
+  const getChecklistItems = (teacherData) => {
+    if (!teacherData) return [];
+
+    const subjectCount = Array.isArray(teacherData.teaching_subjects) ? teacherData.teaching_subjects.length : 0;
+    const availableDayCount = Array.isArray(teacherData.available_days) ? teacherData.available_days.length : 0;
+    const hasQualification = Boolean(teacherData.qualification && String(teacherData.qualification).trim());
+    const maxHoursNumber = Number(teacherData.max_hours);
+
+    const checklistItems = [
+      {
+        label: 'Qualification',
+        value: teacherData.qualification || 'N/A',
+        tone: hasQualification ? 'good' : 'bad',
+        hint: hasQualification ? 'Strong' : 'Missing'
+      },
+      {
+        label: 'Subjects',
+        value: subjectCount,
+        tone: subjectCount >= 3 ? 'good' : subjectCount >= 1 ? 'warn' : 'bad',
+        hint: subjectCount >= 3 ? 'Strong' : subjectCount >= 1 ? 'Review' : 'Missing'
+      },
+      {
+        label: 'Tutoring Experience',
+        value: teacherData.tutoring_experience ? 'Yes' : 'No',
+        tone: teacherData.tutoring_experience ? 'good' : 'warn',
+        hint: teacherData.tutoring_experience ? 'Strong' : 'Review'
+      },
+      {
+        label: 'Available Days',
+        value: availableDayCount,
+        tone: availableDayCount >= 3 ? 'good' : availableDayCount >= 1 ? 'warn' : 'bad',
+        hint: availableDayCount >= 3 ? 'Strong' : availableDayCount >= 1 ? 'Review' : 'Missing'
+      },
+      {
+        label: 'Max Hours',
+        value: teacherData.max_hours || 'N/A',
+        tone:
+          Number.isFinite(maxHoursNumber) && maxHoursNumber >= 8
+            ? 'good'
+            : Number.isFinite(maxHoursNumber) && maxHoursNumber >= 4
+            ? 'warn'
+            : 'bad',
+        hint:
+          Number.isFinite(maxHoursNumber) && maxHoursNumber >= 8
+            ? 'Strong'
+            : Number.isFinite(maxHoursNumber) && maxHoursNumber >= 4
+            ? 'Review'
+            : 'Missing'
+      }
+    ];
+
+    const tonePriority = { bad: 0, warn: 1, good: 2 };
+    return checklistItems.sort((a, b) => tonePriority[a.tone] - tonePriority[b.tone]);
+  };
+
+  const reviewChecklistItems = getChecklistItems(teacherDetails);
+
   const renderPendingTeachersTable = () => {
     if (pendingLoading) return <div className="loading-state">Loading pending applications...</div>;
     if (pendingTeachers.length === 0) return <p className="no-data">No pending teacher applications.</p>;
@@ -179,9 +252,9 @@ const TeacherManagement = () => {
                 <td className="action-buttons">
                   <button 
                     className="btn btn-sm btn-primary" 
-                    onClick={() => fetchTeacherDetails(teacher.id)}
+                    onClick={() => fetchTeacherDetails(teacher.id, 'pending')}
                   >
-                    View
+                    View Profile
                   </button>
                   <button 
                     className="btn btn-sm btn-success" 
@@ -270,7 +343,7 @@ const TeacherManagement = () => {
                   <td className="action-buttons">
                     <button 
                       className="btn btn-sm btn-primary" 
-                      onClick={() => fetchTeacherDetails(teacher.id)}
+                      onClick={() => fetchTeacherDetails(teacher.id, 'all')}
                     >
                       View
                     </button>
@@ -345,8 +418,42 @@ const TeacherManagement = () => {
       interviews
     } = teacherDetails;
 
+    const isPendingReview = detailsSource === 'pending' && application_status === 'pending';
+
+    const formattedStatus = application_status
+      ? application_status.replace(/_/g, ' ')
+      : 'unknown';
+
     return (
-      <div className="teacher-details">
+      <div className={`teacher-details ${isPendingReview ? 'teacher-details-review' : ''}`}>
+        {isPendingReview && (
+          <div className="details-section review-summary full-width-section">
+            <h3>Quick Review Summary</h3>
+            <div className="review-summary-grid">
+              <div className="review-pill">
+                <span className="review-pill-label">Candidate</span>
+                <strong>{first_name} {last_name}</strong>
+              </div>
+              <div className="review-pill">
+                <span className="review-pill-label">Email</span>
+                <strong>{email || 'N/A'}</strong>
+              </div>
+              <div className="review-pill">
+                <span className="review-pill-label">Status</span>
+                <span className={`badge badge-${application_status}`}>{formattedStatus}</span>
+              </div>
+              <div className="review-pill">
+                <span className="review-pill-label">Subjects</span>
+                <strong>
+                  {teaching_subjects && teaching_subjects.length > 0
+                    ? `${teaching_subjects.length} selected`
+                    : 'N/A'}
+                </strong>
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="details-section">
           <h3>Personal Information</h3>
           <div className="details-grid">
@@ -508,7 +615,7 @@ const TeacherManagement = () => {
         </div>
 
         {milestones && milestones.length > 0 && (
-          <div className="details-section">
+          <div className="details-section full-width-section">
             <h3>Milestone Progress</h3>
             <div className="milestone-list">
               {milestones.map((milestone) => (
@@ -529,7 +636,7 @@ const TeacherManagement = () => {
         )}
 
         {interviews && interviews.length > 0 && (
-          <div className="details-section">
+          <div className="details-section full-width-section">
             <h3>Interview History</h3>
             <div className="interview-list">
               {interviews.map((interview) => (
@@ -580,9 +687,9 @@ const TeacherManagement = () => {
       {/* Teacher Details Modal */}
       {showDetailsModal && (
         <div className="modal-overlay">
-          <div className="modal teacher-details-modal">
+          <div className={`modal teacher-details-modal ${detailsSource === 'pending' ? 'review-modal' : ''}`}>
             <div className="modal-header">
-              <h3>Teacher Details</h3>
+              <h3>{detailsSource === 'pending' ? 'Review Pending Application' : 'Teacher Details'}</h3>
               <button className="modal-close" onClick={() => setShowDetailsModal(false)}>×</button>
             </div>
             <div className="modal-body">
@@ -593,6 +700,41 @@ const TeacherManagement = () => {
               )}
             </div>
             <div className="modal-footer">
+              {detailsSource === 'pending' && teacherDetails?.application_status === 'pending' && (
+                <div className="review-footer-content">
+                  <div className="decision-checklist">
+                    <h4>Decision Checklist</h4>
+                    <ul>
+                      {reviewChecklistItems.map((item) => (
+                        <li key={item.label} className={`item-${item.tone}`}>
+                          <span>{item.label}</span>
+                          <div className="decision-item-meta">
+                            <strong>{item.value}</strong>
+                            <small>{item.hint}</small>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="review-footer-actions">
+                    <button
+                      className="btn btn-error"
+                      onClick={handleRejectFromDetails}
+                      disabled={actionLoading[teacherDetails.id]}
+                    >
+                      {actionLoading[teacherDetails.id] ? 'Processing...' : 'Reject'}
+                    </button>
+                    <button
+                      className="btn btn-success"
+                      onClick={handleApproveFromDetails}
+                      disabled={actionLoading[teacherDetails.id]}
+                    >
+                      {actionLoading[teacherDetails.id] ? 'Processing...' : 'Approve'}
+                    </button>
+                  </div>
+                </div>
+              )}
               <button className="btn btn-secondary" onClick={() => setShowDetailsModal(false)}>Close</button>
             </div>
           </div>

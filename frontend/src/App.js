@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { SiteSettingsProvider } from './context/SiteSettingsContext';
 import Sidebar from './components/layout/Sidebar';
 import LoadingSpinner from './components/common/LoadingSpinner';
 // import api from './services/api';
@@ -9,6 +10,8 @@ import LoadingSpinner from './components/common/LoadingSpinner';
 import Login from './components/auth/Login';
 import Register from './components/auth/Register';
 import RegisterChoice from './components/auth/RegisterChoice';
+import ForgotPassword from './components/auth/ForgotPassword';
+import ResetPassword from './components/auth/ResetPassword';
 
 // Student Components
 import StudentDashboard from './components/student/StudentDashboard';
@@ -16,6 +19,7 @@ import BookInterview from './components/student/BookInterview';
 import CompleteProfile from './components/student/CompleteProfile';
 import BookSecondInterview from './components/student/BookSecondInterview';
 import StudentInterviewDetails from './components/student/StudentInterviewDetails';
+import StudentPayment from './components/student/StudentPayment';
 
 // Teacher Components
 import TeacherDashboard from './components/teacher/TeacherDashboard';
@@ -64,7 +68,13 @@ const ProtectedRoute = ({ children, requiredRole, allowedStatuses }) => {
   if (allowedStatuses && user.role === 'student') {
     const studentStatus = localStorage.getItem('studentStatus') || 'pending';
     if (!allowedStatuses.includes(studentStatus)) {
-      return <Navigate to="/student/dashboard" replace />;
+      if (studentStatus === 'pending' || studentStatus === 'interview_scheduled') {
+        return <Navigate to="/student/book-interview" replace />;
+      }
+      if (studentStatus === 'payment_pending') {
+        return <Navigate to="/student/payment" replace />;
+      }
+      return <Navigate to="/dashboard" replace />;
     }
   }
   
@@ -137,6 +147,7 @@ const AuthenticatedLayout = ({ children }) => {
   
   // Check if the user is a student with pending or pending_approval status
   const isPendingStudent = user.role === 'student' && (studentStatus === 'pending' || studentStatus === 'pending_approval');
+  const isInterviewScheduledStudent = user.role === 'student' && studentStatus === 'interview_scheduled';
   
   // Check if the user is a teacher with approved status
   const isApprovedTeacher = user.role === 'teacher' && teacherStatus === 'approved';
@@ -159,22 +170,19 @@ const AuthenticatedLayout = ({ children }) => {
   // Check if the current path is the teacher dashboard page
   const isTeacherDashboardPage = location.pathname === '/teacher/dashboard';
   
-  // Check if the current path is the student book interview page
-  const isStudentBookInterviewPage = location.pathname === '/student/book-interview';
-  
-  // Check if the current path is the student complete profile page
-  const isStudentCompleteProfilePage = location.pathname === '/student/complete-profile';
-  
-  // Check if the current path is the student book second interview page
-  const isStudentBookSecondInterviewPage = location.pathname === '/student/book-second-interview';
-  
-  // Check if the current path is the student interview details page
-  const isStudentInterviewDetailsPage = location.pathname === '/student/interview-details';
-  
+  // Always hide sidebar on teacher interview booking page
+  if (user.role === 'teacher' && isTeacherBookInterviewPage) {
+    return (
+      <div className="auth-layout-main auth-layout-main--centered">
+        {children}
+      </div>
+    );
+  }
+
   // If it's a pending teacher, don't render the sidebar for any page
   if (isPendingTeacher) {
     return (
-      <div style={{ flex: 1, padding: '24px', maxWidth: '1200px', margin: '0 auto', minHeight: '100vh' }}>
+      <div className="auth-layout-main auth-layout-main--centered">
         {children}
       </div>
     );
@@ -183,7 +191,16 @@ const AuthenticatedLayout = ({ children }) => {
   // If it's a pending student, don't render the sidebar for any page
   if (isPendingStudent) {
     return (
-      <div style={{ flex: 1, padding: '24px', maxWidth: '1200px', margin: '0 auto', minHeight: '100vh' }}>
+      <div className="auth-layout-main auth-layout-main--centered">
+        {children}
+      </div>
+    );
+  }
+
+  // If interview is scheduled but not approved yet, keep the no-sidebar layout
+  if (isInterviewScheduledStudent) {
+    return (
+      <div className="auth-layout-main auth-layout-main--centered">
         {children}
       </div>
     );
@@ -192,7 +209,7 @@ const AuthenticatedLayout = ({ children }) => {
   // If it's an approved teacher on the book interview page, don't render the sidebar
   if (isApprovedTeacher && isTeacherBookInterviewPage) {
     return (
-      <div style={{ flex: 1, padding: '24px', maxWidth: '1200px', margin: '0 auto', minHeight: '100vh' }}>
+      <div className="auth-layout-main auth-layout-main--centered">
         {children}
       </div>
     );
@@ -201,7 +218,7 @@ const AuthenticatedLayout = ({ children }) => {
   // If it's a scheduled or completed teacher on the milestones page, don't render the sidebar
   if ((isScheduledTeacher || isCompletedTeacher) && isTeacherMilestonesPage) {
     return (
-      <div style={{ flex: 1, padding: '24px', maxWidth: '1200px', margin: '0 auto', minHeight: '100vh' }}>
+      <div className="auth-layout-main auth-layout-main--centered">
         {children}
       </div>
     );
@@ -210,7 +227,7 @@ const AuthenticatedLayout = ({ children }) => {
   // If it's a scheduled or completed teacher on the dashboard page, don't render the sidebar
   if ((isScheduledTeacher || isCompletedTeacher) && isTeacherDashboardPage) {
     return (
-      <div style={{ flex: 1, padding: '24px', maxWidth: '1200px', margin: '0 auto', minHeight: '100vh' }}>
+      <div className="auth-layout-main auth-layout-main--centered">
         {children}
       </div>
     );
@@ -219,9 +236,9 @@ const AuthenticatedLayout = ({ children }) => {
   // If it's an active teacher, always show the sidebar
   if (isActiveTeacher) {
     return (
-      <div style={{ display: 'flex' }}>
+      <div className="auth-layout-shell">
         <Sidebar />
-        <div style={{ marginLeft: '260px', flex: 1, padding: '24px', minHeight: '100vh' }}>
+        <div className="auth-layout-main auth-layout-main--with-sidebar">
           {children}
         </div>
       </div>
@@ -230,9 +247,9 @@ const AuthenticatedLayout = ({ children }) => {
   
   // Default case - show sidebar
   return (
-    <div style={{ display: 'flex', minHeight: '100vh' }}>
+    <div className="auth-layout-shell">
       <Sidebar />
-      <div style={{ marginLeft: '260px', flex: 1, padding: '24px', minHeight: '100vh' }}>
+      <div className="auth-layout-main auth-layout-main--with-sidebar">
         {children}
       </div>
     </div>
@@ -248,6 +265,13 @@ function AppRoutes() {
           <ProtectedRoute requiredRole="student" allowedStatuses={['trial', 'pending_approval']}>
             <AuthenticatedLayout>
               <BookSecondInterview />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/student/payment" element={
+          <ProtectedRoute requiredRole="student" allowedStatuses={['payment_pending', 'paid', 'active']}>
+            <AuthenticatedLayout>
+              <StudentPayment />
             </AuthenticatedLayout>
           </ProtectedRoute>
         } />
@@ -267,10 +291,20 @@ function AppRoutes() {
             <Register />
           </PublicRoute>
         } />
+        <Route path="/forgot-password" element={
+          <PublicRoute>
+            <ForgotPassword />
+          </PublicRoute>
+        } />
+        <Route path="/reset-password" element={
+          <PublicRoute>
+            <ResetPassword />
+          </PublicRoute>
+        } />
         
         {/* Student Routes */}
         <Route path="/student/book-interview" element={
-          <ProtectedRoute requiredRole="student" allowedStatuses={['pending']}>
+          <ProtectedRoute requiredRole="student" allowedStatuses={['pending', 'interview_scheduled']}>
             <AuthenticatedLayout>
               <BookInterview />
             </AuthenticatedLayout>
@@ -284,7 +318,28 @@ function AppRoutes() {
           </ProtectedRoute>
         } />
         <Route path="/student/dashboard" element={
-          <ProtectedRoute requiredRole="student">
+          <ProtectedRoute requiredRole="student" allowedStatuses={['trial', 'pending_approval', 'active', 'paid']}>
+            <AuthenticatedLayout>
+              <StudentDashboard />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/student/learning" element={
+          <ProtectedRoute requiredRole="student" allowedStatuses={['trial', 'pending_approval', 'active', 'paid']}>
+            <AuthenticatedLayout>
+              <StudentDashboard />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/student/tutoring" element={
+          <ProtectedRoute requiredRole="student" allowedStatuses={['trial', 'pending_approval', 'active', 'paid']}>
+            <AuthenticatedLayout>
+              <StudentDashboard />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/student/account" element={
+          <ProtectedRoute requiredRole="student" allowedStatuses={['trial', 'pending_approval', 'payment_pending', 'active', 'paid']}>
             <AuthenticatedLayout>
               <StudentDashboard />
             </AuthenticatedLayout>
@@ -442,6 +497,10 @@ const DashboardSwitch = () => {
     if (location.pathname === '/dashboard') {
       if (studentStatus === 'pending') {
         return <Navigate to="/student/book-interview" replace />;
+      } else if (studentStatus === 'interview_scheduled') {
+        return <Navigate to="/student/book-interview" replace />;
+      } else if (studentStatus === 'payment_pending') {
+        return <Navigate to="/student/payment" replace />;
       } else if (studentStatus === 'trial' || studentStatus === 'pending_approval') {
         return <Navigate to="/student/dashboard" replace />;
       } else if (studentStatus === 'active' || studentStatus === 'paid') {
@@ -452,6 +511,15 @@ const DashboardSwitch = () => {
     // If trying to access a page not allowed for their status, redirect to dashboard
     if (studentStatus === 'pending' && location.pathname !== '/student/book-interview') {
       return <Navigate to="/student/book-interview" replace />;
+    }
+
+    // Interview booked but admin hasn't approved yet — keep on the booking/awaiting page
+    if (studentStatus === 'interview_scheduled' && location.pathname !== '/student/book-interview') {
+      return <Navigate to="/student/book-interview" replace />;
+    }
+
+    if (studentStatus === 'payment_pending' && location.pathname !== '/student/payment') {
+      return <Navigate to="/student/payment" replace />;
     }
     
     if (studentStatus === 'trial' || studentStatus === 'pending_approval') {
@@ -527,9 +595,11 @@ function App() {
   }, []);
 
   return (
-    <AuthProvider>
-      {navigationReady ? <AppRoutes /> : <div className="app-loading">Loading application...</div>}
-    </AuthProvider>
+    <SiteSettingsProvider>
+      <AuthProvider>
+        {navigationReady ? <AppRoutes /> : <div className="app-loading">Loading application...</div>}
+      </AuthProvider>
+    </SiteSettingsProvider>
   );
 }
 

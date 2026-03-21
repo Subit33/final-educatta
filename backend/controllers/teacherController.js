@@ -1,5 +1,9 @@
 const db = require('../config/db');
 const CalendlyService = require('../services/calendly');
+const {
+  shapeMilestoneRecord,
+  validateMilestoneSubmission
+} = require('../utils/milestoneContent');
 
 const getTeacherProfile = async (req, res) => {
   try {
@@ -43,7 +47,7 @@ const getTeacherProfile = async (req, res) => {
     `;
     
     const milestoneResult = await db.query(milestoneQuery, [teacher.id]);
-    const milestones = milestoneResult.rows;
+    const milestones = milestoneResult.rows.map((milestone) => shapeMilestoneRecord(milestone, { includeAnswers: false }));
     
     // Calculate completed milestones
     const completedMilestones = milestones.filter(m => m.is_completed).length;
@@ -214,6 +218,7 @@ const bookInterview = async (req, res) => {
 const completeMilestone = async (req, res) => {
   try {
     const userId = req.user.id;
+    const { responses = {} } = req.body || {};
     
     // Try to get milestone ID from different sources
     let milestoneId = req.params.id;
@@ -250,7 +255,7 @@ const completeMilestone = async (req, res) => {
     const teacherId = teacherResult.rows[0].id;
     
     // Check if milestone exists
-    const milestoneQuery = 'SELECT * FROM public.milestones WHERE id = $1';
+    const milestoneQuery = 'SELECT * FROM public.milestones WHERE id = $1 AND is_active = true';
     const milestoneResult = await db.query(milestoneQuery, [milestoneId]);
     
     console.log(`Milestone query result:`, milestoneResult.rows);
@@ -267,6 +272,16 @@ const completeMilestone = async (req, res) => {
       });
     }
     
+    const milestone = shapeMilestoneRecord(milestoneResult.rows[0], { includeAnswers: true });
+    const submission = validateMilestoneSubmission(milestone, responses);
+
+    if (!submission.passed) {
+      return res.status(400).json({
+        message: 'Please complete the required activities before submitting this milestone.',
+        validation: submission
+      });
+    }
+
     // Update or insert milestone progress
     const progressQuery = `
       INSERT INTO public.teacher_milestone_progress (uuid, teacher_id, milestone_id, is_completed, completed_at)
@@ -324,6 +339,7 @@ const completeMilestone = async (req, res) => {
     res.json({
       message: 'Milestone completed successfully',
       milestone: result.rows[0],
+      submission,
       milestones_completed: completedCount,
       all_milestones_completed: completedCount === totalMilestones
     });
@@ -364,8 +380,8 @@ const getMilestones = async (req, res) => {
     `;
     
     const result = await db.query(milestoneQuery, [teacherId]);
-    
-    res.json(result.rows);
+
+    res.json(result.rows.map((milestone) => shapeMilestoneRecord(milestone, { includeAnswers: false })));
   } catch (error) {
     console.error('Error fetching milestones:', error);
     res.status(500).json({ message: 'Server error' });

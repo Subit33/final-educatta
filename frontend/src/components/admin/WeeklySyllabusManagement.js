@@ -222,28 +222,6 @@ const WeeklySyllabusManagement = () => {
     }
   };
 
-  const handleGenerateSyllabus = async () => {
-    if (!formData.course_id) {
-      setFormError('Please select a course to generate syllabus for');
-      return;
-    }
-
-    if (window.confirm(`Are you sure you want to generate 40 weeks of syllabus for the selected course?`)) {
-      try {
-        await api.post('/admin/weekly-syllabus/generate', { course_id: formData.course_id });
-        resetForm();
-        fetchWeeklySyllabus();
-        // Show success message
-        setFormError('Weekly syllabus generated successfully');
-        setTimeout(() => setFormError(''), 3000);
-      } catch (error) {
-        console.error('Error generating weekly syllabus:', error);
-        const errorMessage = error.response?.data?.message || error.message || 'Unknown error occurred';
-        setFormError('Error generating weekly syllabus: ' + errorMessage);
-      }
-    }
-  };
-
   const handleStudentBookletUpload = async (syllabusId) => {
     if (!studentBookletFile) {
       setFormError('Please select a file to upload');

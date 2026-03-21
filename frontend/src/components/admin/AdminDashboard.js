@@ -28,7 +28,7 @@ const AdminDashboard = () => {
   }, []);
 
   // Stat Card Component for cleaner JSX
-  const StatCard = ({ icon, title, value, color = 'var(--color-primary)' }) => (
+  const StatCard = ({ icon, title, value, color = 'var(--admin-primary)' }) => (
     <div className="stat-card" style={{ borderTop: `3px solid ${color}` }}>
       <div className="stat-icon" style={{ color }}>{icon}</div>
       <div className="stat-info">
@@ -70,10 +70,10 @@ const AdminDashboard = () => {
 
       {/* Top Stats Cards */}
       <section className="stats-grid">
-        <StatCard icon="👨‍🎓" title="Total Students" value={stats.totalStudents || 0} color="var(--color-accent)" />
-        <StatCard icon="👨‍🏫" title="Total Teachers" value={stats.totalTeachers || 0} color="var(--color-primary)" />
-        <StatCard icon="✅" title="Active Teachers" value={stats.activeTeachers || 0} color="var(--color-success)" />
-        <StatCard icon="📅" title="Pending Interviews" value={(stats.pendingStudentInterviews || 0) + (stats.pendingTeacherInterviews || 0)} color="var(--color-warning)" />
+        <StatCard icon="👨‍🎓" title="Total Students" value={stats.totalStudents || 0} color="var(--admin-info)" />
+        <StatCard icon="👨‍🏫" title="Total Teachers" value={stats.totalTeachers || 0} color="var(--admin-primary)" />
+        <StatCard icon="✅" title="Active Teachers" value={stats.activeTeachers || 0} color="var(--admin-success)" />
+        <StatCard icon="📅" title="Pending Interviews" value={(stats.pendingStudentInterviews || 0) + (stats.pendingTeacherInterviews || 0)} color="var(--admin-warning)" />
       </section>
 
       {/* Charts Section */}
@@ -82,14 +82,14 @@ const AdminDashboard = () => {
           <SimpleBarChart 
             data={stats.studentStatusDistribution || []} 
             title="Student Status Distribution" 
-            color="var(--color-accent)" 
+            color="var(--admin-info)" 
           />
         </div>
         <div className="chart-grid-item">
           <SimpleBarChart 
             data={stats.teacherStatusDistribution || []} 
             title="Teacher Application Status" 
-            color="var(--color-primary)" 
+            color="var(--admin-primary)" 
           />
         </div>
       </section>

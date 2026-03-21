@@ -1,44 +1,31 @@
+@import './AdminTheme.css';
 @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap');
 
 /* CSS Variables for Material Design Colors */
-:root {
-  --primary-color: #3f51b5;
-  --primary-light: #757de8;
-  --primary-dark: #002984;
-  --secondary-color: #ff4081;
-  --secondary-light: #ff79b0;
-  --secondary-dark: #c60055;
-  --text-primary: #212121;
-  --text-secondary: #757575;
-  --text-disabled: #bdbdbd;
-  --divider-color: #e0e0e0;
-  --background: #f5f5f5;
-  --surface: #ffffff;
-  --error: #f44336;
-  --warning: #ff9800;
-  --success: #4caf50;
-  --info: #2196f3;
-  --shadow-1: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.24);
-  --shadow-2: 0 3px 6px rgba(0,0,0,0.16), 0 3px 6px rgba(0,0,0,0.23);
-  --shadow-3: 0 10px 20px rgba(0,0,0,0.19), 0 6px 6px rgba(0,0,0,0.23);
-  --shadow-4: 0 14px 28px rgba(0,0,0,0.25), 0 10px 10px rgba(0,0,0,0.22);
-  --shadow-5: 0 19px 38px rgba(0,0,0,0.30), 0 15px 12px rgba(0,0,0,0.22);
-  --border-radius: 4px;
-  --border-radius-large: 8px;
-}
-
-/* Global Styles */
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
-
-body {
-  font-family: 'Roboto', sans-serif;
-  color: var(--text-primary);
-  background-color: var(--background);
-  line-height: 1.5;
+.syllabus-management {
+  --primary-color: var(--admin-primary);
+  --primary-light: var(--admin-primary-soft);
+  --primary-dark: var(--admin-primary-dark);
+  --secondary-color: var(--admin-secondary);
+  --secondary-light: var(--admin-secondary-soft);
+  --secondary-dark: var(--admin-secondary-dark);
+  --text-primary: var(--admin-text);
+  --text-secondary: var(--admin-text-muted);
+  --text-disabled: var(--admin-text-light);
+  --divider-color: var(--admin-border);
+  --background: var(--admin-bg);
+  --surface: var(--admin-surface);
+  --error: var(--admin-danger);
+  --warning: var(--admin-warning);
+  --success: var(--admin-success);
+  --info: var(--admin-info);
+  --shadow-1: var(--admin-shadow-sm);
+  --shadow-2: var(--admin-shadow-md);
+  --shadow-3: var(--admin-shadow-lg);
+  --shadow-4: var(--admin-shadow-lg);
+  --shadow-5: var(--admin-shadow-lg);
+  --border-radius: var(--admin-radius-sm);
+  --border-radius-large: var(--admin-radius-md);
 }
 
 /* Syllabus Management Container */
@@ -49,38 +36,7 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-}
-
-/* Page Header */
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 32px;
-  padding: 24px;
-  background-color: var(--surface);
-  border-radius: var(--border-radius-large);
-  box-shadow: var(--shadow-1);
-}
-
-.header-content {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.page-header h1 {
-  margin: 0 0 4px;
-  color: var(--text-primary);
-  font-weight: 500;
-  font-size: 28px;
-}
-
-.page-header p {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 16px;
+  font-family: 'Inter', 'Roboto', sans-serif;
 }
 
 /* Filter Controls */
@@ -195,86 +151,6 @@ body {
 .action-buttons {
   display: flex;
   gap: 8px;
-}
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px 16px;
-  border: none;
-  border-radius: var(--border-radius);
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  transition: all 0.3s ease;
-  box-shadow: var(--shadow-1);
-  position: relative;
-  overflow: hidden;
-}
-
-.btn::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(255, 255, 255, 0.2);
-  transform: translateX(-100%);
-  transition: transform 0.3s;
-}
-
-.btn:hover::before {
-  transform: translateX(0);
-}
-
-.btn-sm {
-  padding: 6px 12px;
-  font-size: 12px;
-}
-
-.btn-primary {
-  background-color: var(--primary-color);
-  color: white;
-}
-
-.btn-primary:hover {
-  background-color: var(--primary-dark);
-  box-shadow: var(--shadow-2);
-}
-
-.btn-view {
-  background-color: var(--info);
-  color: white;
-}
-
-.btn-view:hover {
-  background-color: #0d8aee;
-  box-shadow: var(--shadow-2);
-}
-
-.btn-secondary {
-  background-color: var(--surface);
-  color: var(--text-primary);
-  border: 1px solid var(--divider-color);
-}
-
-.btn-secondary:hover {
-  background-color: #f5f5f5;
-  box-shadow: var(--shadow-2);
-}
-
-.btn-error {
-  background-color: var(--error);
-  color: white;
-}
-
-.btn-error:hover {
-  background-color: #d32f2f;
-  box-shadow: var(--shadow-2);
 }
 
 /* Pagination */
@@ -449,47 +325,6 @@ body {
   gap: 24px;
 }
 
-.form-group {
-  margin-bottom: 16px;
-}
-
-.form-group.full-width {
-  grid-column: 1 / -1;
-}
-
-.form-group label {
-  display: block;
-  margin-bottom: 8px;
-  font-weight: 500;
-  color: var(--text-primary);
-  font-size: 14px;
-}
-
-.form-group input,
-.form-group select,
-.form-group textarea {
-  width: 100%;
-  padding: 12px 16px;
-  border: 1px solid var(--divider-color);
-  border-radius: var(--border-radius);
-  font-size: 16px;
-  transition: border-color 0.3s, box-shadow 0.3s;
-  background-color: var(--surface);
-}
-
-.form-group input:focus,
-.form-group select:focus,
-.form-group textarea:focus {
-  outline: none;
-  border-color: var(--primary-color);
-  box-shadow: 0 0 0 2px rgba(63, 81, 181, 0.2);
-}
-
-.form-group textarea {
-  resize: vertical;
-  min-height: 100px;
-}
-
 /* Toggle Switch */
 .toggle-switch {
   position: relative;
@@ -594,26 +429,6 @@ body {
   background-color: #f5f5f5;
   border-radius: var(--border-radius);
   border-left: 4px solid var(--primary-color);
-}
-
-/* Status Badge */
-.status-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 12px;
-  border-radius: 16px;
-  font-size: 12px;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.status-badge::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  margin-right: 6px;
 }
 
 .status-badge.active {

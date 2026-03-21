@@ -1,4 +1,8 @@
 const db = require('../config/db');
+const {
+  serializeMilestonePayload,
+  shapeMilestoneRecord
+} = require('../utils/milestoneContent');
 
 // Student Interview Management
 const getPendingStudentInterviews = async (req, res) => {
@@ -23,7 +27,6 @@ const getPendingStudentInterviews = async (req, res) => {
 const approveStudentInterview = async (req, res) => {
   try {
     const interviewId = parseInt(req.params.id, 10);
-    const { isSecondInterview = false } = req.body;
     
     // Get interview details
     const interviewQuery = `
@@ -55,25 +58,29 @@ const approveStudentInterview = async (req, res) => {
       
       await db.query(updateInterviewQuery, [interviewId]);
       
+      const isSecondInterview = Boolean(interview.is_second_interview);
+
       if (isSecondInterview) {
-        // For second interview, update student status to active
+        // For second interview, move student to payment_pending.
+        // Access is unlocked only after a successful course payment.
         const updateStudentQuery = `
           UPDATE public.students 
-          SET second_interview_completed = true
+          SET second_interview_completed = true,
+              is_paid = false
           WHERE id = $1
         `;
         
         await db.query(updateStudentQuery, [interview.student_id]);
         
-        // Update user sign_up_status to 'active'
+        // Update user sign_up_status to 'payment_pending'
         const updateUserQuery = `
           UPDATE public.users 
-          SET sign_up_status = 'active'
+          SET sign_up_status = 'payment_pending'
           WHERE id = $1
         `;
         
         await db.query(updateUserQuery, [interview.user_id]);
-        console.log('Student second interview completed and status updated to active');
+        console.log('Student second interview completed and status updated to payment_pending');
       } else {
         // For first interview, activate trial period
         const trialEndDate = new Date();
@@ -303,12 +310,11 @@ const getMilestones = async (req, res) => {
   try {
     const query = `
       SELECT * FROM public.milestones
-      WHERE is_active = true
       ORDER BY order_index
     `;
     
     const result = await db.query(query);
-    res.json(result.rows);
+    res.json(result.rows.map((milestone) => shapeMilestoneRecord(milestone)));
   } catch (error) {
     console.error('Error fetching milestones:', error);
     res.status(500).json({ message: 'Server error' });
@@ -317,27 +323,29 @@ const getMilestones = async (req, res) => {
 
 const createMilestone = async (req, res) => {
   try {
-    const { title, description, order_index } = req.body;
+    const { title, summary, description, order_index, is_active = true } = req.body;
     
     // Validation
-    if (!title || !description) {
-      return res.status(400).json({ message: 'Title and description are required' });
+    if (!title || !(summary || description)) {
+      return res.status(400).json({ message: 'Title and summary are required' });
     }
     
     if (!order_index || order_index < 1) {
       return res.status(400).json({ message: 'Valid order index is required' });
     }
+
+    const serializedDescription = serializeMilestonePayload(req.body);
     
     const query = `
-      INSERT INTO public.milestones (title, description, order_index)
-      VALUES ($1, $2, $3) RETURNING *
+      INSERT INTO public.milestones (title, description, order_index, is_active)
+      VALUES ($1, $2, $3, $4) RETURNING *
     `;
     
-    const result = await db.query(query, [title, description, order_index]);
+    const result = await db.query(query, [title, serializedDescription, order_index, is_active]);
     
     res.status(201).json({
       message: 'Milestone created successfully',
-      milestone: result.rows[0]
+      milestone: shapeMilestoneRecord(result.rows[0])
     });
   } catch (error) {
     console.error('Error creating milestone:', error);
@@ -349,15 +357,15 @@ const createMilestone = async (req, res) => {
 const updateMilestone = async (req, res) => {
   try {
     const milestoneId = parseInt(req.params.id, 10);
-    const { title, description, order_index, is_active } = req.body;
+    const { title, summary, description, order_index, is_active } = req.body;
     
     if (isNaN(milestoneId)) {
       return res.status(400).json({ message: 'Invalid milestone ID' });
     }
     
     // Validation
-    if (!title || !description) {
-      return res.status(400).json({ message: 'Title and description are required' });
+    if (!title || !(summary || description)) {
+      return res.status(400).json({ message: 'Title and summary are required' });
     }
     
     if (!order_index || order_index < 1) {
@@ -372,17 +380,19 @@ const updateMilestone = async (req, res) => {
       return res.status(404).json({ message: 'Milestone not found' });
     }
     
+    const serializedDescription = serializeMilestonePayload(req.body);
+
     const query = `
       UPDATE public.milestones 
       SET title = $1, description = $2, order_index = $3, is_active = $4, updated_at = NOW()
       WHERE id = $5 RETURNING *
     `;
     
-    const result = await db.query(query, [title, description, order_index, is_active, milestoneId]);
+    const result = await db.query(query, [title, serializedDescription, order_index, is_active, milestoneId]);
     
     res.json({
       message: 'Milestone updated successfully',
-      milestone: result.rows[0]
+      milestone: shapeMilestoneRecord(result.rows[0])
     });
   } catch (error) {
     console.error('Error updating milestone:', error);
@@ -410,9 +420,20 @@ const deleteMilestone = async (req, res) => {
     const progressQuery = 'SELECT COUNT(*) as count FROM public.teacher_milestone_progress WHERE milestone_id = $1';
     const progressResult = await db.query(progressQuery, [milestoneId]);
     
-    if (parseInt(progressResult.rows[0].count) > 0) {
-      return res.status(400).json({ 
-        message: 'Cannot delete milestone that is in use. Deactivate it instead.' 
+    if (parseInt(progressResult.rows[0].count, 10) > 0) {
+      const archiveQuery = `
+        UPDATE public.milestones
+        SET is_active = false, updated_at = NOW()
+        WHERE id = $1
+        RETURNING *
+      `;
+
+      const archiveResult = await db.query(archiveQuery, [milestoneId]);
+
+      return res.json({
+        message: 'Milestone is already assigned to teachers, so it was archived instead of permanently deleted.',
+        milestone: shapeMilestoneRecord(archiveResult.rows[0]),
+        archived: true
       });
     }
     
@@ -807,8 +828,8 @@ const getAllStudents = async (req, res) => {
     const offset = (page - 1) * limit;
 
     let query = `
-      SELECT s.id as student_id, s.student_id, s.is_paid, s.trial_start_date, s.trial_end_date,
-             u.id, u.first_name, u.last_name, u.email, u.phone_number, u.sign_up_status, u.status as user_status, u.created_at,
+          SELECT s.id, s.student_id, s.is_paid, s.trial_start_date, s.trial_end_date,
+            u.id as user_id, u.first_name, u.last_name, u.email, u.phone_number, u.sign_up_status, u.status as user_status, u.created_at,
              hs.name as high_school_name
       FROM public.students s
       JOIN public.users u ON s.user_id = u.id

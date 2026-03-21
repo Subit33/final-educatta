@@ -1,0 +1,549 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --admin-primary: #4f46e5;
+  --admin-primary-dark: #312e81;
+  --admin-primary-soft: #e0e7ff;
+
+  --admin-secondary: #64748b;
+  --admin-secondary-dark: #475569;
+  --admin-secondary-soft: #f1f5f9;
+
+  --admin-success: #10b981;
+  --admin-success-soft: #d1fae5;
+  --admin-success-text: #065f46;
+
+  --admin-danger: #ef4444;
+  --admin-danger-soft: #fee2e2;
+  --admin-danger-text: #991b1b;
+
+  --admin-warning: #f59e0b;
+  --admin-warning-soft: #fef3c7;
+  --admin-warning-text: #92400e;
+
+  --admin-info: #3b82f6;
+  --admin-info-soft: #dbeafe;
+  --admin-info-text: #1e40af;
+
+  --admin-bg: #f8fafc;
+  --admin-surface: #ffffff;
+  --admin-surface-soft: #f8fafc;
+  --admin-surface-tint: #f3f6fc;
+  --admin-border: #e2e8f0;
+  --admin-border-strong: #cbd5e1;
+
+  --admin-text: #0f172a;
+  --admin-text-muted: #64748b;
+  --admin-text-light: #94a3b8;
+
+  --admin-shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.06);
+  --admin-shadow-md: 0 10px 24px rgba(15, 23, 42, 0.12);
+  --admin-shadow-lg: 0 20px 45px rgba(15, 23, 42, 0.16);
+
+  --admin-radius-sm: 10px;
+  --admin-radius-md: 14px;
+  --admin-radius-lg: 18px;
+  --admin-transition: all 0.22s ease;
+}
+
+@keyframes adminFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+:where(
+  .dashboard-container,
+  .teacher-management,
+  .student-management,
+  .teacher-interview-management,
+  .course-management,
+  .class-management,
+  .reports,
+  .settings,
+  .weekly-syllabus-management,
+  .syllabus-management,
+  .milestone-management,
+  .interview-management
+) {
+  font-family: 'Inter', 'Roboto', 'Segoe UI', sans-serif;
+  color: var(--admin-text);
+  line-height: 1.5;
+}
+
+:where(
+  .dashboard-container,
+  .teacher-management,
+  .student-management,
+  .teacher-interview-management,
+  .course-management,
+  .class-management,
+  .reports,
+  .settings,
+  .weekly-syllabus-management,
+  .syllabus-management,
+  .milestone-management,
+  .interview-management
+),
+:where(
+  .dashboard-container,
+  .teacher-management,
+  .student-management,
+  .teacher-interview-management,
+  .course-management,
+  .class-management,
+  .reports,
+  .settings,
+  .weekly-syllabus-management,
+  .syllabus-management,
+  .milestone-management,
+  .interview-management
+) *,
+:where(
+  .dashboard-container,
+  .teacher-management,
+  .student-management,
+  .teacher-interview-management,
+  .course-management,
+  .class-management,
+  .reports,
+  .settings,
+  .weekly-syllabus-management,
+  .syllabus-management,
+  .milestone-management,
+  .interview-management
+) *::before,
+:where(
+  .dashboard-container,
+  .teacher-management,
+  .student-management,
+  .teacher-interview-management,
+  .course-management,
+  .class-management,
+  .reports,
+  .settings,
+  .weekly-syllabus-management,
+  .syllabus-management,
+  .milestone-management,
+  .interview-management
+) *::after {
+  box-sizing: border-box;
+}
+
+:where(
+  .course-management,
+  .class-management,
+  .reports,
+  .settings,
+  .weekly-syllabus-management,
+  .syllabus-management
+) .page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 32px;
+  padding: 24px;
+  background-color: var(--surface);
+  border-radius: var(--border-radius-large);
+  box-shadow: var(--shadow-1);
+}
+
+:where(
+  .course-management,
+  .class-management,
+  .reports,
+  .settings,
+  .weekly-syllabus-management,
+  .syllabus-management
+) .header-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+:where(
+  .course-management,
+  .class-management,
+  .reports,
+  .settings,
+  .weekly-syllabus-management,
+  .syllabus-management
+) .page-header h1 {
+  margin: 0 0 4px;
+  color: var(--text-primary);
+  font-weight: 500;
+  font-size: 28px;
+}
+
+:where(
+  .course-management,
+  .class-management,
+  .reports,
+  .settings,
+  .weekly-syllabus-management,
+  .syllabus-management
+) .page-header p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 16px;
+}
+
+:where(
+  .course-management,
+  .class-management,
+  .weekly-syllabus-management,
+  .syllabus-management
+) .form-group {
+  margin-bottom: 16px;
+}
+
+:where(
+  .course-management,
+  .class-management,
+  .weekly-syllabus-management,
+  .syllabus-management
+) .form-group.full-width {
+  grid-column: 1 / -1;
+}
+
+:where(
+  .course-management,
+  .class-management,
+  .weekly-syllabus-management,
+  .syllabus-management
+) .form-group label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 500;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+:where(
+  .course-management,
+  .class-management,
+  .weekly-syllabus-management,
+  .syllabus-management
+) .form-group input,
+:where(
+  .course-management,
+  .class-management,
+  .weekly-syllabus-management,
+  .syllabus-management
+) .form-group select,
+:where(
+  .course-management,
+  .class-management,
+  .weekly-syllabus-management,
+  .syllabus-management
+) .form-group textarea {
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid var(--divider-color);
+  border-radius: var(--border-radius);
+  font-size: 16px;
+  transition: border-color 0.3s, box-shadow 0.3s;
+  background-color: var(--surface);
+}
+
+:where(
+  .course-management,
+  .class-management,
+  .weekly-syllabus-management,
+  .syllabus-management
+) .form-group input:focus,
+:where(
+  .course-management,
+  .class-management,
+  .weekly-syllabus-management,
+  .syllabus-management
+) .form-group select:focus,
+:where(
+  .course-management,
+  .class-management,
+  .weekly-syllabus-management,
+  .syllabus-management
+) .form-group textarea:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px rgba(63, 81, 181, 0.2);
+}
+
+:where(
+  .course-management,
+  .class-management,
+  .weekly-syllabus-management,
+  .syllabus-management
+) .form-group textarea {
+  resize: vertical;
+  min-height: 100px;
+}
+
+:where(
+  .course-management,
+  .class-management,
+  .syllabus-management
+) .status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 16px;
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+:where(
+  .course-management,
+  .class-management,
+  .syllabus-management
+) .status-badge::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+
+:where(
+  .dashboard-container,
+  .course-management,
+  .class-management,
+  .reports,
+  .settings,
+  .weekly-syllabus-management,
+  .syllabus-management,
+  .interview-management,
+  .teacher-interview-management
+) .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--admin-radius-sm);
+  background-color: var(--admin-surface);
+  color: var(--admin-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: var(--admin-shadow-sm);
+  transition: var(--admin-transition);
+  position: relative;
+  overflow: hidden;
+}
+
+:where(
+  .dashboard-container,
+  .course-management,
+  .class-management,
+  .reports,
+  .settings,
+  .weekly-syllabus-management,
+  .syllabus-management,
+  .interview-management,
+  .teacher-interview-management
+) .btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.18);
+  transform: translateX(-100%);
+  transition: transform 0.28s ease;
+}
+
+:where(
+  .dashboard-container,
+  .course-management,
+  .class-management,
+  .reports,
+  .settings,
+  .weekly-syllabus-management,
+  .syllabus-management,
+  .interview-management,
+  .teacher-interview-management
+) .btn:hover::before {
+  transform: translateX(0);
+}
+
+:where(
+  .dashboard-container,
+  .course-management,
+  .class-management,
+  .reports,
+  .settings,
+  .weekly-syllabus-management,
+  .syllabus-management,
+  .interview-management,
+  .teacher-interview-management
+) .btn:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--admin-shadow-md);
+}
+
+:where(
+  .dashboard-container,
+  .course-management,
+  .class-management,
+  .reports,
+  .settings,
+  .weekly-syllabus-management,
+  .syllabus-management,
+  .interview-management,
+  .teacher-interview-management
+) .btn:active {
+  transform: translateY(0);
+}
+
+:where(
+  .dashboard-container,
+  .course-management,
+  .class-management,
+  .reports,
+  .settings,
+  .weekly-syllabus-management,
+  .syllabus-management,
+  .interview-management,
+  .teacher-interview-management
+) .btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  pointer-events: none;
+  box-shadow: none;
+}
+
+:where(
+  .course-management,
+  .class-management,
+  .weekly-syllabus-management,
+  .syllabus-management
+) .btn-sm {
+  min-height: 32px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+:where(
+  .course-management,
+  .class-management,
+  .reports,
+  .settings,
+  .weekly-syllabus-management,
+  .syllabus-management,
+  .interview-management,
+  .teacher-interview-management
+) .btn-primary {
+  background: linear-gradient(135deg, var(--admin-primary), var(--admin-primary-dark));
+  color: #fff;
+}
+
+:where(
+  .course-management,
+  .class-management,
+  .reports,
+  .settings,
+  .weekly-syllabus-management,
+  .syllabus-management,
+  .interview-management,
+  .teacher-interview-management
+) .btn-primary:hover {
+  background: linear-gradient(135deg, var(--admin-primary-dark), #1f2563);
+}
+
+:where(
+  .course-management,
+  .class-management,
+  .reports,
+  .settings,
+  .weekly-syllabus-management,
+  .syllabus-management,
+  .interview-management,
+  .teacher-interview-management
+) .btn-secondary {
+  background-color: var(--admin-surface);
+  color: var(--admin-text);
+  border-color: var(--admin-border);
+}
+
+:where(
+  .course-management,
+  .class-management,
+  .reports,
+  .settings,
+  .weekly-syllabus-management,
+  .syllabus-management,
+  .interview-management,
+  .teacher-interview-management
+) .btn-secondary:hover {
+  background-color: var(--admin-surface-soft);
+}
+
+:where(
+  .course-management,
+  .class-management,
+  .weekly-syllabus-management,
+  .syllabus-management
+) .btn-view {
+  background: linear-gradient(135deg, var(--admin-info), #2563eb);
+  color: #fff;
+}
+
+:where(
+  .course-management,
+  .class-management,
+  .weekly-syllabus-management,
+  .syllabus-management
+) .btn-view:hover {
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+}
+
+:where(
+  .course-management,
+  .class-management,
+  .weekly-syllabus-management,
+  .syllabus-management
+) .btn-error,
+:where(
+  .interview-management,
+  .teacher-interview-management,
+  .interview-management,
+  .teacher-interview-management
+) .btn-danger {
+  background: linear-gradient(135deg, var(--admin-danger), #dc2626);
+  color: #fff;
+}
+
+:where(
+  .course-management,
+  .class-management,
+  .weekly-syllabus-management,
+  .syllabus-management
+) .btn-error:hover,
+:where(
+  .interview-management,
+  .teacher-interview-management,
+  .interview-management,
+  .teacher-interview-management
+) .btn-danger:hover {
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+}
+
+:where(.interview-management) .btn-success {
+  background: linear-gradient(135deg, var(--admin-success), #059669);
+  color: #fff;
+}
+
+:where(.interview-management) .btn-success:hover {
+  background: linear-gradient(135deg, #059669, #047857);
+}

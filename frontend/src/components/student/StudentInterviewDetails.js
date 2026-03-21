@@ -4,6 +4,14 @@ import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import '../styles/StudentInterviewDetails.css';
 
+const INTERVIEW_PREP_TIPS = [
+  'Join 5–10 minutes early and test your audio/video setup.',
+  'Prepare clear feedback from your trial experience.',
+  'Bring your goals and priorities for the next study phase.',
+  'Use a quiet place and reliable internet connection.',
+  'Keep a few questions ready for the final review discussion.'
+];
+
 const StudentInterviewDetails = () => {
   const [student, setStudent] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -16,17 +24,14 @@ const StudentInterviewDetails = () => {
       try {
         const response = await api.get('/students/me');
         const studentData = response.data;
-        
-        console.log('Student data for interview details:', studentData);
+
         setStudent(studentData);
-        
-        // Check if student has a scheduled second interview
+
         if (!studentData.has_scheduled_second_interview) {
-          console.log('No second interview scheduled, redirecting to dashboard');
           navigate('/student/dashboard', { replace: true });
           return;
         }
-        
+
         setLoading(false);
       } catch (error) {
         console.error('Error fetching student data:', error);
@@ -40,7 +45,6 @@ const StudentInterviewDetails = () => {
 
   useEffect(() => {
     const handleStorageChange = (e) => {
-      // If user logs out, clear the scheduled interview flag
       if (e.key === 'logout') {
         localStorage.removeItem('hasScheduledSecondInterview');
       }
@@ -80,20 +84,23 @@ const StudentInterviewDetails = () => {
 
   if (loading) {
     return (
-      <div className="modern-loading">
-        <div className="loading-spinner"></div>
-        <p>Loading your interview details...</p>
+      <div className="student-interview-state">
+        <div className="student-interview-state-card">
+          <div className="student-interview-spinner" />
+          <h2>Loading your interview details</h2>
+          <p>Please wait while we fetch your scheduled interview information.</p>
+        </div>
       </div>
     );
   }
 
   if (!student) {
     return (
-      <div className="modern-error">
-        <div className="error-card">
-          <h2>Error</h2>
+      <div className="student-interview-state">
+        <div className="student-interview-state-card error">
+          <h2>Unable to load interview details</h2>
           <p>Unable to load your interview details.</p>
-          <button onClick={() => navigate('/student/dashboard')} className="btn btn-primary">
+          <button onClick={() => navigate('/student/dashboard')} className="student-interview-btn primary">
             Back to Dashboard
           </button>
         </div>
@@ -101,137 +108,136 @@ const StudentInterviewDetails = () => {
     );
   }
 
-  // Format interview date and time
   const interviewDate = student.interview_time ? new Date(student.interview_time) : null;
-  const formattedDate = interviewDate ? interviewDate.toLocaleDateString('en-US', { 
-    weekday: 'long', 
-    year: 'numeric', 
-    month: 'long', 
-    day: 'numeric' 
-  }) : 'N/A';
-  
-  const formattedTime = interviewDate ? interviewDate.toLocaleTimeString('en-US', { 
-    hour: '2-digit', 
-    minute: '2-digit' 
+  const formattedDate = interviewDate ? interviewDate.toLocaleDateString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
   }) : 'N/A';
 
-  // Generate calendar days
+  const formattedTime = interviewDate ? interviewDate.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit'
+  }) : 'N/A';
+
+  const now = new Date();
+  const daysUntilInterview = interviewDate
+    ? Math.max(0, Math.ceil((interviewDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)))
+    : null;
+
+  const statusLabel = student.sign_up_status === 'pending_approval' ? 'Pending approval' : 'Trial active';
+
   const generateCalendarDays = () => {
     if (!interviewDate) return [];
-    
+
     const year = interviewDate.getFullYear();
     const month = interviewDate.getMonth();
     const firstDay = new Date(year, month, 1).getDay();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-    
+
     const days = [];
-    
-    // Add empty cells for days before month starts
+
     for (let i = 0; i < firstDay; i++) {
-      days.push(<div key={`empty-${i}`} className="calendar-day empty"></div>);
+      days.push({ key: `empty-${i}`, empty: true });
     }
-    
-    // Add days of month
+
     for (let i = 1; i <= daysInMonth; i++) {
       const isInterviewDay = i === interviewDate.getDate();
-      const isToday = new Date().getDate() === i && 
-                    new Date().getMonth() === month && 
-                    new Date().getFullYear() === year;
-      
-      days.push(
-        <div 
-          key={`day-${i}`} 
-          className={`calendar-day ${isInterviewDay ? 'interview-day' : ''} ${isToday ? 'today' : ''}`}
-        >
-          {i}
-        </div>
-      );
+      const isToday =
+        new Date().getDate() === i &&
+        new Date().getMonth() === month &&
+        new Date().getFullYear() === year;
+
+      days.push({ key: `day-${i}`, day: i, isInterviewDay, isToday, empty: false });
     }
-    
+
     return days;
   };
 
   return (
-    <div className="interview-details-container">
-      <div className="interview-details-header">
-        <h1 className="page-title">Interview Details</h1>
-        <button 
-          className="logout-button" 
-          onClick={handleLogoutClick}
-          type="button"
-        >
-          <span className="logout-icon">🚪</span>
-          Logout
-        </button>
-      </div>
-      
-      <div className="interview-details-content">
-        <div className="interview-card">
-          <div className="card-header">
-            <div className="card-title">
-              <h2>Second Interview</h2>
-              <div className="status-badge scheduled">Scheduled</div>
+    <div className="student-interview-page">
+      <div className="student-interview-shell">
+        <section className="student-interview-hero">
+          <div className="student-interview-hero-copy">
+            <span className="student-interview-eyebrow">Final interview</span>
+            <h1>Your interview details</h1>
+            <p>
+              Everything you need for your scheduled second interview is here. Review the date,
+              time, and preparation notes before your session.
+            </p>
+            <div className="student-interview-hero-actions">
+              <div className="student-interview-user-chip">
+                <span className="student-interview-chip-label">Student</span>
+                <strong>{user?.first_name} {user?.last_name}</strong>
+              </div>
+              <button className="student-interview-logout" onClick={handleLogoutClick} type="button">
+                <span className="logout-icon">🚪</span>
+                Logout
+              </button>
             </div>
           </div>
-          
-          <div className="card-content">
-            <div className="info-grid">
-              <div className="info-item">
-                <div className="info-icon">
-                  <i className="far fa-calendar"></i>
-                </div>
-                <div className="info-text">
-                  <div className="info-label">Date</div>
-                  <div className="info-value">{formattedDate}</div>
-                </div>
-              </div>
-              
-              <div className="info-item">
-                <div className="info-icon">
-                  <i className="far fa-clock"></i>
-                </div>
-                <div className="info-text">
-                  <div className="info-label">Time</div>
-                  <div className="info-value">{formattedTime}</div>
-                </div>
-              </div>
-              
-              <div className="info-item">
-                <div className="info-icon">
-                  <i className="far fa-user"></i>
-                </div>
-                <div className="info-text">
-                  <div className="info-label">Interview Type</div>
-                  <div className="info-value">Second Interview</div>
+
+          <div className="student-interview-summary-card">
+            <div className="student-interview-summary-stat">
+              <span>Status</span>
+              <strong>{statusLabel}</strong>
+            </div>
+            <div className="student-interview-summary-stat">
+              <span>Interview type</span>
+              <strong>Second interview</strong>
+            </div>
+            <div className="student-interview-summary-stat">
+              <span>Starts in</span>
+              <strong>{daysUntilInterview !== null ? `${daysUntilInterview} day${daysUntilInterview === 1 ? '' : 's'}` : 'N/A'}</strong>
+            </div>
+          </div>
+        </section>
+
+        <section className="student-interview-content-grid">
+          <div className="student-interview-main-column">
+            <div className="student-interview-info-card">
+              <div className="student-interview-card-head">
+                <div>
+                  <span className="student-interview-card-tag">Interview schedule</span>
+                  <h2>Second interview confirmed</h2>
                 </div>
               </div>
-              
-              <div className="info-item">
-                <div className="info-icon">
-                  <i className="far fa-check-circle"></i>
+
+              <div className="student-interview-info-grid">
+                <div className="student-interview-info-item">
+                  <span className="student-interview-info-label">Date</span>
+                  <strong>{formattedDate}</strong>
                 </div>
-                <div className="info-text">
-                  <div className="info-label">Status</div>
-                  <div className="info-value scheduled">Scheduled</div>
+                <div className="student-interview-info-item">
+                  <span className="student-interview-info-label">Time</span>
+                  <strong>{formattedTime}</strong>
+                </div>
+                <div className="student-interview-info-item">
+                  <span className="student-interview-info-label">Type</span>
+                  <strong>Second interview</strong>
+                </div>
+                <div className="student-interview-info-item">
+                  <span className="student-interview-info-label">Booking status</span>
+                  <strong className="status-ok">Scheduled</strong>
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-        
-        <div className="calendar-card">
-          <div className="card-header">
-            <h2>Calendar</h2>
-          </div>
-          
-          <div className="card-content">
-            <div className="calendar-container">
-              <div className="calendar-header">
-                <h3>{interviewDate ? interviewDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Month Year'}</h3>
+
+            <div className="student-interview-calendar-card">
+              <div className="student-interview-card-head">
+                <div>
+                  <span className="student-interview-card-tag muted">Calendar</span>
+                  <h2>Interview month view</h2>
+                </div>
               </div>
-              
-              <div className="calendar-body">
-                <div className="calendar-weekdays">
+
+              <div className="student-interview-calendar-shell">
+                <div className="student-interview-calendar-header">
+                  <h3>{interviewDate ? interviewDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Month'}</h3>
+                </div>
+
+                <div className="student-interview-calendar-weekdays">
                   <div>Sun</div>
                   <div>Mon</div>
                   <div>Tue</div>
@@ -240,64 +246,74 @@ const StudentInterviewDetails = () => {
                   <div>Fri</div>
                   <div>Sat</div>
                 </div>
-                
-                <div className="calendar-days">
-                  {generateCalendarDays()}
+
+                <div className="student-interview-calendar-days">
+                  {generateCalendarDays().map((calendarCell) => (
+                    <div
+                      key={calendarCell.key}
+                      className={`student-interview-calendar-day ${calendarCell.empty ? 'empty' : ''} ${calendarCell.isToday ? 'today' : ''} ${calendarCell.isInterviewDay ? 'interview-day' : ''}`}
+                    >
+                      {!calendarCell.empty ? calendarCell.day : ''}
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
           </div>
-        </div>
-        
-        <div className="tips-card">
-          <div className="card-header">
-            <h2>Interview Tips</h2>
+
+          <aside className="student-interview-side-column">
+            <div className="student-interview-tips-card">
+              <div className="student-interview-card-head">
+                <div>
+                  <span className="student-interview-card-tag muted">Preparation</span>
+                  <h2>Interview tips</h2>
+                </div>
+              </div>
+              <div className="student-interview-tips-list">
+                {INTERVIEW_PREP_TIPS.map((tip, index) => (
+                  <div key={tip} className="student-interview-tip-item">
+                    <span>{index + 1}</span>
+                    <p>{tip}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="student-interview-note-card">
+              <h3>What to expect</h3>
+              <ul>
+                <li>This interview is part of your final account activation flow.</li>
+                <li>The team reviews your readiness and learning goals.</li>
+                <li>You will receive the activation outcome after the review.</li>
+              </ul>
+              <button
+                type="button"
+                className="student-interview-btn secondary"
+                onClick={() => navigate('/student/dashboard')}
+              >
+                Back to dashboard
+              </button>
+            </div>
+          </aside>
+        </section>
+
+        {showLogoutModal && (
+          <div className="student-interview-modal-backdrop">
+            <div className="student-interview-modal">
+              <h3>Confirm logout</h3>
+              <p>Are you sure you want to log out now?</p>
+              <div className="student-interview-modal-actions">
+                <button className="student-interview-btn secondary" onClick={cancelLogout}>
+                  Cancel
+                </button>
+                <button className="student-interview-btn danger" onClick={confirmLogout}>
+                  Logout
+                </button>
+              </div>
+            </div>
           </div>
-          
-          <div className="card-content">
-            <ul className="tips-list">
-              <li>Be prepared to discuss your experience during the trial period</li>
-              <li>Share feedback on the platform and how it helped you</li>
-              <li>Discuss your learning goals and how we can help achieve them</li>
-              <li>Be ready to talk about any challenges you faced</li>
-              <li>Dress professionally for the interview</li>
-            </ul>
-          </div>
-        </div>
-        
-        <div className="expectation-card">
-          <div className="card-header">
-            <h2>What to Expect</h2>
-          </div>
-          
-          <div className="card-content">
-            <p>After this interview, our admin team will review your performance and make a final decision on your account activation.</p>
-            <p>You will receive an email notification once a decision has been made.</p>
-          </div>
-        </div>
+        )}
       </div>
-      
-      {/* Logout Modal */}
-      {showLogoutModal && (
-        <div className="modal-overlay">
-          <div className="modal-content">
-            <div className="modal-header">
-              <h3>Confirm Logout</h3>
-            </div>
-            <div className="modal-body">
-              <p>Are you sure you want to logout?</p>
-            </div>
-            <div className="modal-actions">
-              <button className="btn btn-secondary" onClick={cancelLogout}>
-                Cancel
-              </button>
-              <button className="btn btn-danger" onClick={confirmLogout}>
-                Logout
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

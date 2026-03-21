@@ -1,10 +1,23 @@
+@import './AdminTheme.css';
+
 .interview-management {
+  --sim-primary: var(--admin-primary);
+  --sim-primary-dark: var(--admin-primary-dark);
+  --sim-surface: var(--admin-surface);
+  --sim-surface-soft: var(--admin-surface-soft);
+  --sim-surface-tint: var(--admin-surface-tint);
+  --sim-border: var(--admin-border);
+  --sim-text: var(--admin-text);
+  --sim-muted: var(--admin-text-muted);
+  --sim-shadow-sm: var(--admin-shadow-sm);
+  --sim-shadow-md: var(--admin-shadow-md);
+
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background-color: #f8f9fa;
-  font-family: 'Roboto', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  color: #424242;
+  background-color: var(--admin-bg);
+  font-family: 'Inter', 'Roboto', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  color: var(--sim-text);
 }
 
 .page-header {
@@ -12,67 +25,21 @@
   justify-content: space-between;
   align-items: center;
   padding: 20px 24px;
-  background-color: #ffffff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  border-bottom: 1px solid #e0e0e0;
+  background-color: var(--sim-surface);
+  box-shadow: var(--sim-shadow-sm);
+  border-bottom: 1px solid var(--sim-border);
 }
 
 .page-header h1 {
   margin: 0;
   font-size: 28px;
   font-weight: 500;
-  color: #212121;
+  color: var(--sim-text);
 }
 
 .header-actions {
   display: flex;
   gap: 12px;
-}
-
-.btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 10px 16px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  border: none;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
-
-.btn-primary {
-  background-color: #1976d2;
-  color: white;
-}
-
-.btn-primary:hover {
-  background-color: #1565c0;
-}
-
-.btn-success {
-  background-color: #4caf50;
-  color: white;
-}
-
-.btn-success:hover {
-  background-color: #388e3c;
-}
-
-.btn-danger {
-  background-color: #f44336;
-  color: white;
-}
-
-.btn-danger:hover {
-  background-color: #d32f2f;
-}
-
-.btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
 }
 
 .interview-container {
@@ -84,7 +51,7 @@
 .section-title {
   font-size: 22px;
   font-weight: 500;
-  color: #212121;
+  color: var(--sim-text);
   margin-bottom: 20px;
   display: flex;
   align-items: center;
@@ -95,7 +62,7 @@
   display: inline-block;
   width: 6px;
   height: 24px;
-  background-color: #1976d2;
+  background-color: var(--sim-primary);
   margin-right: 12px;
   border-radius: 4px;
 }
@@ -107,26 +74,27 @@
   justify-content: center;
   padding: 60px 20px;
   text-align: center;
-  color: #757575;
+  color: var(--sim-muted);
 }
 
 .empty-state i {
   font-size: 48px;
   margin-bottom: 16px;
-  color: #bdbdbd;
+  color: var(--admin-text-light);
 }
 
 .empty-state p {
   font-size: 18px;
   margin: 0;
-  color: #757575;
+  color: var(--sim-muted);
 }
 
 .table-container {
-  background-color: white;
+  background-color: var(--sim-surface);
   border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--sim-shadow-md);
   overflow: hidden;
+  border: 1px solid var(--sim-border);
 }
 
 .interview-table {
@@ -136,22 +104,22 @@
 }
 
 .interview-table th {
-  background-color: #f5f7fa;
-  color: #455a64;
+  background-color: var(--sim-surface-tint);
+  color: var(--sim-muted);
   font-weight: 500;
   text-align: left;
   padding: 16px;
-  border-bottom: 1px solid #e0e0e0;
+  border-bottom: 1px solid var(--sim-border);
 }
 
 .interview-table td {
   padding: 16px;
-  border-bottom: 1px solid #f0f0f0;
-  color: #424242;
+  border-bottom: 1px solid var(--sim-border);
+  color: var(--sim-text);
 }
 
 .interview-table tr:hover {
-  background-color: #f9f9f9;
+  background-color: var(--sim-surface-soft);
 }
 
 .interview-type {
@@ -164,13 +132,13 @@
 }
 
 .interview-type.first {
-  background-color: #e3f2fd;
-  color: #1976d2;
+  background-color: var(--admin-info-soft);
+  color: var(--admin-info-text);
 }
 
 .interview-type.second {
-  background-color: #f3e5f5;
-  color: #e91e63;
+  background-color: var(--admin-primary-soft);
+  color: var(--sim-primary-dark);
 }
 
 .status-badge {
