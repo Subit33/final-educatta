@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSiteSettings } from '../../context/SiteSettingsContext';
 import api from '../../services/api';
+import toast from 'react-hot-toast';
 import '../styles/Settings.css';
 
 const DEFAULT_SYSTEM_SETTINGS = {
@@ -141,7 +142,6 @@ const Settings = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState(null);
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
 
   const [systemSettings, setSystemSettings] = useState(DEFAULT_SYSTEM_SETTINGS);
@@ -152,13 +152,6 @@ const Settings = () => {
   useEffect(() => {
     loadSettings();
   }, []);
-
-  useEffect(() => {
-    if (!notice) return undefined;
-
-    const timeout = setTimeout(() => setNotice(null), 3200);
-    return () => clearTimeout(timeout);
-  }, [notice]);
 
   const loadSettings = async () => {
     setLoading(true);
@@ -229,12 +222,12 @@ const Settings = () => {
   const handleResetCurrent = () => {
     if (isPreferencesTab) {
       setUserPreferences(initialUserPreferences);
-      setNotice({ type: 'success', text: 'Unsaved preference changes were reset.' });
+      toast.success('Unsaved preference changes were reset.');
       return;
     }
 
     setSystemSettings(initialSystemSettings);
-    setNotice({ type: 'success', text: 'Unsaved system changes were reset.' });
+    toast.success('Unsaved system changes were reset.');
   };
 
   const saveSystemSettings = async () => {
@@ -244,10 +237,10 @@ const Settings = () => {
       await refreshSettings();
       setInitialSystemSettings(systemSettings);
       setLastSyncedAt(new Date());
-      setNotice({ type: 'success', text: 'System settings saved successfully.' });
+      toast.success('System settings saved successfully.');
     } catch (saveError) {
       console.error('Error saving settings:', saveError);
-      setNotice({ type: 'error', text: 'Failed to save system settings.' });
+      toast.error('Failed to save system settings.');
     } finally {
       setSaving(false);
     }
@@ -259,10 +252,10 @@ const Settings = () => {
       await api.put('/admin/settings/preferences', { preferences: userPreferences });
       setInitialUserPreferences(userPreferences);
       setLastSyncedAt(new Date());
-      setNotice({ type: 'success', text: 'User preferences saved successfully.' });
+      toast.success('User preferences saved successfully.');
     } catch (saveError) {
       console.error('Error saving preferences:', saveError);
-      setNotice({ type: 'error', text: 'Failed to save user preferences.' });
+      toast.error('Failed to save user preferences.');
     } finally {
       setSaving(false);
     }
@@ -697,12 +690,6 @@ const Settings = () => {
       </div>
 
       {error ? <div className="settings-inline-alert warning">{error}</div> : null}
-
-      {notice ? (
-        <div className={`notification-message ${notice.type === 'success' ? 'success' : 'error'}`}>
-          {notice.text}
-        </div>
-      ) : null}
 
       <div className="settings-workspace">
         <aside className="settings-sidebar">

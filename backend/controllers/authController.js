@@ -3,7 +3,12 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const db = require('../config/db');
 const { generateToken } = require('../config/auth');
-const { sendPasswordResetOtpEmail, isMailConfigured } = require('../services/email');
+const {
+  sendPasswordResetOtpEmail,
+  sendTeacherInterviewInviteEmail,
+  isMailConfigured
+} = require('../services/email');
+const { getUserPermissionKeys } = require('../services/rbac');
 
 const PASSWORD_RESET_EXPIRY = '30m';
 const OTP_EXPIRY_MINUTES = 10;
@@ -182,10 +187,24 @@ const register = async (req, res) => {
         available_days || [],
         max_hours || null
       ]);
+
+      try {
+        const emailResult = await sendTeacherInterviewInviteEmail({
+          to: newUser.email,
+          firstName: newUser.first_name
+        });
+
+        if (!emailResult.sent) {
+          console.warn(`Teacher invite email not sent for ${newUser.email}: ${emailResult.reason}`);
+        }
+      } catch (emailError) {
+        console.warn(`Failed to send teacher invite email for ${newUser.email}:`, emailError.message);
+      }
     }
     
     // Generate token
     const token = generateToken(newUser);
+    const permissions = Array.from(await getUserPermissionKeys(newUser));
     
     res.status(201).json({
       message: 'User registered successfully',
@@ -195,7 +214,8 @@ const register = async (req, res) => {
         email: newUser.email,
         role: newUser.role,
         first_name: newUser.first_name,
-        last_name: newUser.last_name
+        last_name: newUser.last_name,
+        permissions
       }
     });
   } catch (error) {
@@ -225,6 +245,7 @@ const login = async (req, res) => {
     
     // Generate token
     const token = generateToken(user);
+    const permissions = Array.from(await getUserPermissionKeys(user));
     
     res.json({
       message: 'Login successful',
@@ -235,7 +256,9 @@ const login = async (req, res) => {
         role: user.role,
         first_name: user.first_name,
         last_name: user.last_name,
-        sign_up_status: user.sign_up_status || null
+        profile_picture: user.profile_picture || null,
+        sign_up_status: user.sign_up_status || null,
+        permissions
       }
     });
   } catch (error) {
@@ -251,6 +274,8 @@ const getMe = async (req, res) => {
       return res.status(401).json({ message: 'Not authenticated' });
     }
     
+    const permissions = Array.from(await getUserPermissionKeys(req.user));
+
     res.json({
       user: {
         id: req.user.id,
@@ -258,7 +283,9 @@ const getMe = async (req, res) => {
         role: req.user.role,
         first_name: req.user.first_name,
         last_name: req.user.last_name,
-        sign_up_status: req.user.sign_up_status || null
+        profile_picture: req.user.profile_picture || null,
+        sign_up_status: req.user.sign_up_status || null,
+        permissions
       }
     });
   } catch (error) {

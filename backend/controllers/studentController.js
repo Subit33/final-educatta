@@ -44,6 +44,7 @@ const getStudentProfile = async (req, res) => {
         u.first_name, 
         u.last_name, 
         u.email, 
+        u.profile_picture,
         u.sign_up_status,
         spd.academic_level AS academic_average,
         spd.dream_university_career,
@@ -160,6 +161,38 @@ const getStudentProfile = async (req, res) => {
     res.json(response);
   } catch (error) {
     console.error('Error fetching student profile:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+const uploadStudentProfilePicture = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: 'Profile picture is required.' });
+    }
+
+    const profilePicturePath = `/uploads/profile_pictures/${req.file.filename}`;
+
+    const userResult = await db.query(
+      `
+        UPDATE public.users
+        SET profile_picture = $1, updated_at = NOW()
+        WHERE id = $2
+        RETURNING id, first_name, last_name, email, role, sign_up_status, profile_picture
+      `,
+      [profilePicturePath, req.user.id]
+    );
+
+    if (userResult.rows.length === 0) {
+      return res.status(404).json({ message: 'User not found.' });
+    }
+
+    res.json({
+      message: 'Profile picture updated successfully',
+      user: userResult.rows[0]
+    });
+  } catch (error) {
+    console.error('Error uploading student profile picture:', error);
     res.status(500).json({ message: 'Server error' });
   }
 };
@@ -1405,6 +1438,7 @@ module.exports = {
   getStudentProfile,
   bookInterview,
   updateStudentProfile,
+  uploadStudentProfilePicture,
   requestFinalApproval,
   completeProfile,
   getUpcomingClasses,

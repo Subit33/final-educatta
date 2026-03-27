@@ -47,14 +47,6 @@ const BookInterview = () => {
         const teacherData = response.data;
         
         setTeacher(teacherData);
-        
-        // Check if teacher already has an interview scheduled
-        if (teacherData.interview_scheduled || teacherData.interview_status === 'scheduled') {
-          // If interview is already scheduled, show details
-          setBookingSuccess(true);
-          setEventUri(teacherData.event_uri);
-        }
-        
         setFetchingTeacher(false);
       } catch (error) {
         console.error('Error fetching teacher data:', error);
@@ -151,36 +143,6 @@ const BookInterview = () => {
     autoSubmitBooking();
   }, [bookingSuccess, eventUri, autoSubmitting]);
 
-  // Helper function to generate calendar days
-  const generateCalendarDays = (date) => {
-    const year = date.getFullYear();
-    const month = date.getMonth();
-    const firstDay = new Date(year, month, 1).getDay();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const days = [];
-    
-    // Add empty cells for days before month starts
-    for (let i = 0; i < firstDay; i++) {
-      days.push(<div key={`empty-${i}`} className="calendar-day empty"></div>);
-    }
-    
-    // Add days of month
-    for (let i = 1; i <= daysInMonth; i++) {
-      const isToday = i === date.getDate();
-      const isInterviewDay = i === date.getDate();
-      days.push(
-        <div 
-          key={i} 
-          className={`calendar-day ${isToday ? 'today' : ''} ${isInterviewDay ? 'interview-day' : ''}`}
-        >
-          {i}
-        </div>
-      );
-    }
-    
-    return days;
-  };
-
   const handleLogoutClick = () => {
     setShowLogoutModal(true);
   };
@@ -217,13 +179,24 @@ const BookInterview = () => {
 
   const renderLogoutModal = () => (
     showLogoutModal && (
-      <div className="book-interview-modal-backdrop">
-        <div className="book-interview-modal">
-          <h3>Confirm logout</h3>
-          <p>Are you sure you want to leave the booking flow and log out?</p>
+      <div className="book-interview-modal-backdrop" onClick={cancelLogout}>
+        <div className="book-interview-modal" onClick={(event) => event.stopPropagation()}>
+          <button type="button" className="book-interview-modal-close" onClick={cancelLogout} aria-label="Close logout modal">
+            ×
+          </button>
+          <div className="book-interview-modal-icon-shell">
+            <span className="book-interview-modal-icon">↗</span>
+          </div>
+          <div className="book-interview-modal-badge">Teacher Portal</div>
+          <h3>Ready to sign out?</h3>
+          <p>We will keep your milestones, interview progress, and account updates exactly where you left them.</p>
+          <div className="book-interview-modal-note">
+            <strong>Your progress is safe</strong>
+            <span>You can come back later and continue without losing your place.</span>
+          </div>
           <div className="book-interview-modal-actions">
             <button type="button" className="book-interview-modal-btn secondary" onClick={cancelLogout}>
-              Cancel
+              Stay here
             </button>
             <button type="button" className="book-interview-modal-btn danger" onClick={confirmLogout}>
               Logout
@@ -299,9 +272,37 @@ const BookInterview = () => {
                     : 'Loading...'}
                 </strong>
               </div>
-              <div className="book-interview-summary-stat">
+              <div className="book-interview-summary-stat is-last-stat">
                 <span>Duration</span>
                 <strong>30 minutes</strong>
+              </div>
+              <div className="book-interview-summary-mini-calendar">
+                <div className="book-interview-mini-calendar-chip" aria-hidden="true">
+                  <span>
+                    {teacher.interview_time
+                      ? new Date(teacher.interview_time).toLocaleDateString('en-US', { month: 'short' }).toUpperCase()
+                      : '---'}
+                  </span>
+                  <strong>
+                    {teacher.interview_time
+                      ? new Date(teacher.interview_time).toLocaleDateString('en-US', { day: '2-digit' })
+                      : '--'}
+                  </strong>
+                </div>
+                <div className="book-interview-mini-calendar-copy">
+                  <span>Calendar</span>
+                  <strong>
+                    {teacher.interview_time
+                      ? new Date(teacher.interview_time).toLocaleString('en-US', {
+                          weekday: 'short',
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })
+                      : 'Loading...'}
+                  </strong>
+                </div>
               </div>
             </div>
           </section>
@@ -357,34 +358,6 @@ const BookInterview = () => {
                 </div>
               </div>
 
-              <div className="book-interview-calendar-card teacher-success-calendar">
-                <div className="book-interview-card-head">
-                  <div>
-                    <span className="book-interview-card-tag">Calendar preview</span>
-                    <h2>Your interview date at a glance</h2>
-                  </div>
-                </div>
-                <div className="mini-calendar">
-                  <div className="calendar-header">
-                    {teacher.interview_time
-                      ? new Date(teacher.interview_time).toLocaleDateString('en-US', {
-                          month: 'long',
-                          year: 'numeric'
-                        })
-                      : 'Loading...'}
-                  </div>
-                  <div className="calendar-body">
-                    <div className="calendar-weekdays">
-                      {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
-                        <div key={day} className="weekday">{day}</div>
-                      ))}
-                    </div>
-                    <div className="calendar-days">
-                      {teacher.interview_time ? generateCalendarDays(new Date(teacher.interview_time)) : <div>Loading...</div>}
-                    </div>
-                  </div>
-                </div>
-              </div>
             </div>
 
             <aside className="book-interview-side-column">

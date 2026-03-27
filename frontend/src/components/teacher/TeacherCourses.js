@@ -43,6 +43,32 @@ const TeacherCourses = () => {
     setShowLogoutModal(false);
   };
 
+  const renderLogoutModal = () => (
+    showLogoutModal ? (
+      <div className="logout-modal" onClick={cancelLogout}>
+        <div className="logout-modal-content" onClick={(event) => event.stopPropagation()}>
+          <button type="button" className="logout-modal-close" onClick={cancelLogout} aria-label="Close logout modal">
+            ×
+          </button>
+          <div className="logout-modal-icon-shell">
+            <span className="logout-modal-icon">↗</span>
+          </div>
+          <div className="logout-modal-badge">Teacher Portal</div>
+          <h3>Ready to sign out?</h3>
+          <p>We will keep your milestones, interview progress, and account updates exactly where you left them.</p>
+          <div className="logout-modal-note">
+            <strong>Your progress is safe</strong>
+            <span>You can come back later and continue without losing your place.</span>
+          </div>
+          <div className="logout-modal-actions">
+            <button className="cancel-logout" onClick={cancelLogout}>Stay here</button>
+            <button className="confirm-logout" onClick={confirmLogout}>Logout</button>
+          </div>
+        </div>
+      </div>
+    ) : null
+  );
+
   const handleCreateCourse = () => {
     navigate('/teacher/courses/create');
   };
@@ -168,19 +194,7 @@ const TeacherCourses = () => {
         )}
       </div>
 
-      {/* Logout Modal */}
-      {showLogoutModal && (
-        <div className="logout-modal">
-          <div className="logout-modal-content">
-            <h3>Confirm Logout</h3>
-            <p>Are you sure you want to logout?</p>
-            <div className="logout-modal-actions">
-              <button className="cancel-logout" onClick={cancelLogout}>Cancel</button>
-              <button className="confirm-logout" onClick={confirmLogout}>Logout</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {renderLogoutModal()}
     </div>
   );
 };

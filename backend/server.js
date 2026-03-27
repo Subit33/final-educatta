@@ -9,20 +9,54 @@ const teacherRoutes = require('./routes/teachers');
 const adminRoutes = require('./routes/admin');
 const settingsRoutes = require('./routes/settings');
 const paymentRoutes = require('./routes/payments');
+const { ensureRbacSchema } = require('./services/rbac');
 
 const app = express();
 const PORT = process.env.PORT || 5001;
 const uploadsDir = path.join(__dirname, 'uploads');
 
+ensureRbacSchema().catch((error) => {
+  console.error('RBAC bootstrap failed:', error);
+});
+
 const normalizeOrigin = (value) => String(value || '').trim().replace(/\/$/, '');
 
-const allowedOrigins = [
-  'http://localhost:3000',
-  process.env.FRONTEND_URL,
-  ...(process.env.CORS_ALLOWED_ORIGINS || '').split(',')
-]
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const wildcardToRegex = (pattern) => {
+  const normalized = normalizeOrigin(pattern);
+  if (!normalized.includes('*')) {
+    return null;
+  }
+
+  const regexPattern = `^${normalized.split('*').map(escapeRegex).join('.*')}$`;
+  return new RegExp(regexPattern);
+};
+
+const parseOrigins = (...values) => values
+  .flatMap((value) => String(value || '').split(','))
   .map(normalizeOrigin)
   .filter(Boolean);
+
+const allowedOrigins = parseOrigins(
+  'http://localhost:3000',
+  process.env.FRONTEND_URL,
+  process.env.CORS_ALLOWED_ORIGINS
+);
+
+const allowedOriginRegexes = allowedOrigins
+  .map(wildcardToRegex)
+  .filter(Boolean);
+
+const isOriginAllowed = (origin) => {
+  const normalizedOrigin = normalizeOrigin(origin);
+
+  if (allowedOrigins.includes(normalizedOrigin)) {
+    return true;
+  }
+
+  return allowedOriginRegexes.some((regex) => regex.test(normalizedOrigin));
+};
 
 // Middleware
 const corsOptions = {
@@ -32,7 +66,7 @@ const corsOptions = {
       return;
     }
 
-    if (allowedOrigins.includes(normalizeOrigin(origin))) {
+    if (isOriginAllowed(origin)) {
       callback(null, true);
       return;
     }
@@ -43,6 +77,7 @@ const corsOptions = {
 };
 
 app.use(cors(corsOptions));
+app.options(/.*/, cors(corsOptions));
 
 // Stripe webhook requires raw request body for signature verification.
 app.use('/api/payments', paymentRoutes);

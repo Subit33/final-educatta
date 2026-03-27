@@ -1,5 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import api from '../services/api';
+import toast from 'react-hot-toast';
 
 const AuthContext = createContext();
 
@@ -8,6 +9,16 @@ export const useAuth = () => useContext(AuthContext);
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [teacherStatus, setTeacherStatus] = useState(() => localStorage.getItem('teacherStatus') || null);
+
+  const updateUser = (partialUser) => {
+    setUser((currentUser) => currentUser ? { ...currentUser, ...partialUser } : currentUser);
+  };
+
+  const updateTeacherStatus = (status) => {
+    localStorage.setItem('teacherStatus', status);
+    setTeacherStatus(status);
+  };
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -38,11 +49,14 @@ export const AuthProvider = ({ children }) => {
       const { token, user } = response.data;
       
       localStorage.setItem('token', token);
+      // Clear teacher status so it gets fetched fresh from the API
+      localStorage.removeItem('teacherStatus');
+      setTeacherStatus(null);
       if (user && user.role === 'student' && user.sign_up_status) {
         localStorage.setItem('studentStatus', user.sign_up_status);
       }
       setUser(user);
-      
+      toast.success(`Welcome back, ${user.first_name || 'there'}! 👋`, { duration: 2500 });
       return { success: true };
     } catch (error) {
       return { 
@@ -58,6 +72,11 @@ export const AuthProvider = ({ children }) => {
       const { token, user } = response.data;
       
       localStorage.setItem('token', token);
+      // New teachers always start as pending
+      if (user && user.role === 'teacher') {
+        localStorage.setItem('teacherStatus', 'pending');
+        setTeacherStatus('pending');
+      }
       setUser(user);
       
       return { success: true };
@@ -73,7 +92,10 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('token');
     localStorage.removeItem('studentStatus');
     localStorage.removeItem('profileCompleted');
+    localStorage.removeItem('teacherStatus');
+    setTeacherStatus(null);
     setUser(null);
+    toast('Logged out. See you soon!', { icon: '👋', duration: 2500 });
     
     // Trigger storage event for other tabs
     window.dispatchEvent(new Event('storage'));
@@ -82,7 +104,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, loading }}>
+    <AuthContext.Provider value={{ user, login, register, logout, loading, teacherStatus, updateTeacherStatus, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

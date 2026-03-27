@@ -1,8 +1,84 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import api from '../../services/api';
+import toast from 'react-hot-toast';
 import '../styles/TeacherManagement.css';
 
 const TeacherManagement = () => {
+  const toTitleCase = (value) => String(value || '')
+    .replace(/_/g, ' ')
+    .toLowerCase()
+    .split(' ')
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+
+  const getSubmissionTypeLabel = (type) => {
+    if (type === 'wwcc') return 'WWCC';
+    if (type === 'atar_transcript') return 'ATAR Transcript';
+    if (type === 'tfn') return 'Tax File Number (TFN)';
+    return toTitleCase(type || 'Submission');
+  };
+
+  const formatTfnDisplay = (value) => {
+    const digits = String(value || '').replace(/\D/g, '');
+    if (digits.length !== 9) {
+      return 'N/A';
+    }
+
+    return `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`;
+  };
+
+  const formatGenderDisplay = (value) => {
+    if (!value) return 'N/A';
+    const normalized = String(value).trim().toLowerCase();
+    if (normalized === 'male') return 'Male';
+    if (normalized === 'female') return 'Female';
+    if (normalized === 'other') return 'Other';
+    if (normalized === 'prefer_not_to_say') return 'Prefer Not To Say';
+    return toTitleCase(normalized);
+  };
+
+  const calculateAge = (value) => {
+    if (!value) return null;
+
+    const birthDate = new Date(value);
+    if (Number.isNaN(birthDate.getTime())) return null;
+
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const monthDifference = today.getMonth() - birthDate.getMonth();
+
+    if (monthDifference < 0 || (monthDifference === 0 && today.getDate() < birthDate.getDate())) {
+      age -= 1;
+    }
+
+    return age >= 0 ? age : null;
+  };
+
+  const formatFileSize = (bytes) => {
+    const parsedBytes = Number(bytes);
+    if (!Number.isFinite(parsedBytes) || parsedBytes <= 0) return 'N/A';
+
+    if (parsedBytes < 1024) return `${parsedBytes} B`;
+    if (parsedBytes < 1024 * 1024) return `${(parsedBytes / 1024).toFixed(1)} KB`;
+    return `${(parsedBytes / (1024 * 1024)).toFixed(2)} MB`;
+  };
+
+  const getUploadUrl = (filePath) => {
+    if (!filePath) return null;
+    if (filePath.startsWith('http://') || filePath.startsWith('https://')) return filePath;
+
+    const normalizedPath = filePath.startsWith('/') ? filePath : `/${filePath}`;
+    const baseUrl = String(api.defaults.baseURL || '');
+
+    if (baseUrl.startsWith('http://') || baseUrl.startsWith('https://')) {
+      const origin = baseUrl.replace(/\/api\/?$/, '');
+      return `${origin}${normalizedPath}`;
+    }
+
+    return normalizedPath;
+  };
+
   // State for pending teachers
   const [pendingTeachers, setPendingTeachers] = useState([]);
   const [pendingLoading, setPendingLoading] = useState(true);
@@ -18,7 +94,8 @@ const TeacherManagement = () => {
   const [detailsSource, setDetailsSource] = useState('all');
 
   // UI State
-  const [activeTab, setActiveTab] = useState('pending');
+  const [activeTab, setActiveTab] = useState('all');
+  const [totalTeachersCount, setTotalTeachersCount] = useState(0);
   const [actionLoading, setActionLoading] = useState({});
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
@@ -54,6 +131,7 @@ const TeacherManagement = () => {
       });
       setAllTeachers(response.data.teachers);
       setTotalPages(response.data.pagination.pages);
+      setTotalTeachersCount(response.data.pagination.total || 0);
     } catch (error) {
       console.error('Error fetching all teachers:', error);
     } finally {
@@ -77,21 +155,22 @@ const TeacherManagement = () => {
   };
 
   useEffect(() => {
-    if (activeTab === 'pending') {
-      fetchPendingTeachers();
-    } else {
-      fetchAllTeachers();
-    }
-  }, [activeTab, fetchAllTeachers, fetchPendingTeachers]);
+    fetchAllTeachers();
+  }, [fetchAllTeachers]);
+
+  useEffect(() => {
+    fetchPendingTeachers();
+  }, [fetchPendingTeachers]);
 
   const handleApproveTeacher = async (teacherId) => {
     try {
       setActionLoading(prev => ({ ...prev, [teacherId]: true }));
       await api.put(`/admin/teachers/${teacherId}/approve`);
+      toast.success('Teacher approved successfully.');
       fetchPendingTeachers();
     } catch (error) {
       console.error('Error approving teacher:', error);
-      alert('Error approving teacher: ' + (error.response?.data?.message || error.message));
+      toast.error('Error approving teacher: ' + (error.response?.data?.message || error.message));
     } finally {
       setActionLoading(prev => ({ ...prev, [teacherId]: false }));
     }
@@ -101,10 +180,11 @@ const TeacherManagement = () => {
     try {
       setActionLoading(prev => ({ ...prev, [teacherId]: true }));
       await api.put(`/admin/teachers/${teacherId}/reject`);
+      toast.success('Teacher rejected.');
       fetchPendingTeachers();
     } catch (error) {
       console.error('Error rejecting teacher:', error);
-      alert('Error rejecting teacher: ' + (error.response?.data?.message || error.message));
+      toast.error('Error rejecting teacher: ' + (error.response?.data?.message || error.message));
     } finally {
       setActionLoading(prev => ({ ...prev, [teacherId]: false }));
     }
@@ -121,10 +201,10 @@ const TeacherManagement = () => {
       await api.put(`/admin/teachers/${selectedTeacher.id}/details`, selectedTeacher);
       setShowEditModal(false);
       fetchAllTeachers();
-      alert('Teacher details updated successfully');
+      toast.success('Teacher details updated successfully.');
     } catch (error) {
       console.error('Error updating teacher:', error);
-      alert('Failed to update teacher details');
+      toast.error('Failed to update teacher details.');
     } finally {
       setActionLoading(prev => ({ ...prev, update: false }));
     }
@@ -218,7 +298,130 @@ const TeacherManagement = () => {
     return checklistItems.sort((a, b) => tonePriority[a.tone] - tonePriority[b.tone]);
   };
 
+  const calculateAcceptanceScore = (teacher) => {
+    if (!teacher) {
+      return {
+        score: 0,
+        maxScore: 120,
+        percentage: 0,
+        recommendation: 'Not Recommended',
+        recommendationTone: 'bad',
+        factors: []
+      };
+    }
+
+    let score = 0;
+    const factors = [];
+    const subjectCount = Array.isArray(teacher.teaching_subjects) ? teacher.teaching_subjects.length : 0;
+    const availableDayCount = Array.isArray(teacher.available_days) ? teacher.available_days.length : 0;
+    const parsedAtar = parseFloat(teacher.atar_score);
+    const hasAtar = Number.isFinite(parsedAtar);
+    const parsedMaxHours = parseInt(teacher.max_hours, 10);
+    const hasMaxHours = Number.isFinite(parsedMaxHours);
+    const descriptionLength = String(teacher.description || '').trim().length;
+
+    if (teacher.qualification) {
+      score += 15;
+      factors.push({ name: 'Has Qualification', points: 15 });
+    }
+
+    if (hasAtar && parsedAtar >= 95) {
+      score += 15;
+      factors.push({ name: 'High ATAR (95+)', points: 15 });
+    } else if (hasAtar && parsedAtar >= 90) {
+      score += 10;
+      factors.push({ name: 'Good ATAR (90-94)', points: 10 });
+    } else if (hasAtar && parsedAtar >= 80) {
+      score += 5;
+      factors.push({ name: 'ATAR (80-89)', points: 5 });
+    }
+
+    if (teacher.tutoring_experience) {
+      score += 15;
+      factors.push({ name: 'Tutoring Experience', points: 15 });
+    }
+
+    if (teacher.currently_working) {
+      score += 10;
+      factors.push({ name: 'Currently Working', points: 10 });
+    }
+
+    if (teacher.currently_studying) {
+      score += 10;
+      factors.push({ name: 'Currently Studying', points: 10 });
+      if (teacher.study_mode === 'full-time' || teacher.study_mode === 'full_time') {
+        score += 5;
+        factors.push({ name: 'Full-time Study', points: 5 });
+      }
+    }
+
+    if (subjectCount > 0) {
+      score += 10;
+      factors.push({ name: 'Teaching Subjects', points: 10 });
+      if (subjectCount >= 3) {
+        score += 5;
+        factors.push({ name: '3+ Subjects', points: 5 });
+      }
+    }
+
+    if (availableDayCount > 0) {
+      score += 5;
+      factors.push({ name: 'Availability Added', points: 5 });
+      if (availableDayCount >= 3) {
+        score += 5;
+        factors.push({ name: '3+ Available Days', points: 5 });
+      }
+    }
+
+    if (hasMaxHours && parsedMaxHours >= 10) {
+      score += 10;
+      factors.push({ name: '10+ Max Hours', points: 10 });
+    } else if (hasMaxHours && parsedMaxHours >= 5) {
+      score += 5;
+      factors.push({ name: '5-9 Max Hours', points: 5 });
+    }
+
+    if (descriptionLength > 100) {
+      score += 10;
+      factors.push({ name: 'Detailed Profile', points: 10 });
+    } else if (descriptionLength > 0) {
+      score += 5;
+      factors.push({ name: 'Profile Description', points: 5 });
+    }
+
+    if (teacher.academic_awards && String(teacher.academic_awards).trim().length > 0) {
+      score += 10;
+      factors.push({ name: 'Academic Awards', points: 10 });
+    }
+
+    let recommendation = 'Not Recommended';
+    let recommendationTone = 'bad';
+
+    if (score >= 80) {
+      recommendation = 'Highly Recommended';
+      recommendationTone = 'good';
+    } else if (score >= 60) {
+      recommendation = 'Recommended';
+      recommendationTone = 'info';
+    } else if (score >= 40) {
+      recommendation = 'Consider';
+      recommendationTone = 'warn';
+    }
+
+    return {
+      score,
+      maxScore: 120,
+      percentage: Math.round((score / 120) * 100),
+      recommendation,
+      recommendationTone,
+      factors: factors.sort((a, b) => b.points - a.points)
+    };
+  };
+
   const reviewChecklistItems = getChecklistItems(teacherDetails);
+  const acceptanceScore = calculateAcceptanceScore(teacherDetails);
+  const activeTeachersOnPage = allTeachers.filter((teacher) => teacher.application_status === 'active').length;
+  const approvedTeachersOnPage = allTeachers.filter((teacher) => teacher.application_status === 'approved').length;
 
   const renderPendingTeachersTable = () => {
     if (pendingLoading) return <div className="loading-state">Loading pending applications...</div>;
@@ -234,6 +437,7 @@ const TeacherManagement = () => {
               <th>Phone</th>
               <th>Qualification</th>
               <th>Teaching Subjects</th>
+              <th>Score</th>
               <th>Actions</th>
             </tr>
           </thead>
@@ -248,6 +452,16 @@ const TeacherManagement = () => {
                   {teacher.teaching_subjects && teacher.teaching_subjects.length > 0 
                     ? teacher.teaching_subjects.join(', ') 
                     : 'N/A'}
+                </td>
+                <td>
+                  {(() => {
+                    const rowScore = calculateAcceptanceScore(teacher);
+                    return (
+                      <span className={`candidate-score-pill tone-${rowScore.recommendationTone}`}>
+                        {rowScore.score}/{rowScore.maxScore}
+                      </span>
+                    );
+                  })()}
                 </td>
                 <td className="action-buttons">
                   <button 
@@ -331,7 +545,7 @@ const TeacherManagement = () => {
                   <td>{teacher.email}</td>
                   <td>
                     <span className={`badge badge-${teacher.application_status}`}>
-                      {teacher.application_status}
+                      {toTitleCase(teacher.application_status)}
                     </span>
                   </td>
                   <td>{teacher.qualification || 'N/A'}</td>
@@ -393,8 +607,11 @@ const TeacherManagement = () => {
       last_name,
       email,
       phone_number,
+      contact_phone_number,
+      user_phone_number,
       date_of_birth,
       gender,
+      teacher_id,
       qualification,
       atar_score,
       academic_awards,
@@ -414,8 +631,13 @@ const TeacherManagement = () => {
       available_days,
       max_hours,
       application_status,
+      milestones_completed,
+      interview_scheduled,
+      interview_completed,
+      user_created_at,
       milestones,
-      interviews
+      interviews,
+      milestone_submissions
     } = teacherDetails;
 
     const isPendingReview = detailsSource === 'pending' && application_status === 'pending';
@@ -423,6 +645,10 @@ const TeacherManagement = () => {
     const formattedStatus = application_status
       ? application_status.replace(/_/g, ' ')
       : 'unknown';
+    const formattedPhoneNumber = contact_phone_number || phone_number || user_phone_number || 'N/A';
+    const age = calculateAge(date_of_birth);
+
+    const allMilestoneSubmissions = Array.isArray(milestone_submissions) ? milestone_submissions : [];
 
     return (
       <div className={`teacher-details ${isPendingReview ? 'teacher-details-review' : ''}`}>
@@ -440,7 +666,7 @@ const TeacherManagement = () => {
               </div>
               <div className="review-pill">
                 <span className="review-pill-label">Status</span>
-                <span className={`badge badge-${application_status}`}>{formattedStatus}</span>
+                <span className={`badge badge-${application_status}`}>{toTitleCase(formattedStatus)}</span>
               </div>
               <div className="review-pill">
                 <span className="review-pill-label">Subjects</span>
@@ -449,6 +675,16 @@ const TeacherManagement = () => {
                     ? `${teaching_subjects.length} selected`
                     : 'N/A'}
                 </strong>
+              </div>
+              <div className="review-pill">
+                <span className="review-pill-label">Suitability Score</span>
+                <strong>{acceptanceScore.score}/{acceptanceScore.maxScore} ({acceptanceScore.percentage}%)</strong>
+              </div>
+              <div className="review-pill">
+                <span className="review-pill-label">Recommendation</span>
+                <span className={`score-recommendation-badge tone-${acceptanceScore.recommendationTone}`}>
+                  {acceptanceScore.recommendation}
+                </span>
               </div>
             </div>
           </div>
@@ -467,15 +703,26 @@ const TeacherManagement = () => {
             </div>
             <div className="detail-item">
               <span className="detail-label">Phone:</span>
-              <span className="detail-value">{phone_number || 'N/A'}</span>
+              <span className="detail-value">{formattedPhoneNumber}</span>
             </div>
             <div className="detail-item">
               <span className="detail-label">Date of Birth:</span>
-              <span className="detail-value">{date_of_birth ? new Date(date_of_birth).toLocaleDateString() : 'N/A'}</span>
+              <span className="detail-value">
+                {date_of_birth ? new Date(date_of_birth).toLocaleDateString() : 'N/A'}
+                {age !== null ? ` (${age} years old)` : ''}
+              </span>
             </div>
             <div className="detail-item">
               <span className="detail-label">Gender:</span>
-              <span className="detail-value">{gender || 'N/A'}</span>
+              <span className="detail-value">{formatGenderDisplay(gender)}</span>
+            </div>
+            <div className="detail-item">
+              <span className="detail-label">Teacher ID:</span>
+              <span className="detail-value">{teacher_id || 'N/A'}</span>
+            </div>
+            <div className="detail-item">
+              <span className="detail-label">Account Created:</span>
+              <span className="detail-value">{user_created_at ? new Date(user_created_at).toLocaleDateString() : 'N/A'}</span>
             </div>
           </div>
         </div>
@@ -607,9 +854,21 @@ const TeacherManagement = () => {
               <span className="detail-label">Status:</span>
               <span className="detail-value">
                 <span className={`badge badge-${application_status}`}>
-                  {application_status}
+                  {toTitleCase(application_status)}
                 </span>
               </span>
+            </div>
+            <div className="detail-item">
+              <span className="detail-label">Milestones Completed:</span>
+              <span className="detail-value">{milestones_completed ?? 'N/A'}</span>
+            </div>
+            <div className="detail-item">
+              <span className="detail-label">Interview Scheduled:</span>
+              <span className="detail-value">{interview_scheduled ? 'Yes' : 'No'}</span>
+            </div>
+            <div className="detail-item">
+              <span className="detail-label">Interview Completed:</span>
+              <span className="detail-value">{interview_completed ? 'Yes' : 'No'}</span>
             </div>
           </div>
         </div>
@@ -618,19 +877,108 @@ const TeacherManagement = () => {
           <div className="details-section full-width-section">
             <h3>Milestone Progress</h3>
             <div className="milestone-list">
-              {milestones.map((milestone) => (
-                <div key={milestone.id} className={`milestone-item ${milestone.is_completed ? 'completed' : 'pending'}`}>
-                  <div className="milestone-title">{milestone.title}</div>
-                  <div className="milestone-description">{milestone.description}</div>
-                  <div className="milestone-status">
-                    {milestone.is_completed ? (
-                      <span className="status-completed">Completed on {new Date(milestone.completed_at).toLocaleDateString()}</span>
-                    ) : (
-                      <span className="status-pending">Pending</span>
-                    )}
-                  </div>
-                </div>
-              ))}
+              {milestones.map((milestone) => {
+                const milestoneEvidence = allMilestoneSubmissions.filter((submission) => submission.milestone_id === milestone.id);
+
+                return (
+                  <details
+                    key={milestone.id}
+                    className={`milestone-collapsible ${milestone.is_completed ? 'completed' : 'pending'}`}
+                  >
+                    <summary className="milestone-summary-row">
+                      <span className={`milestone-state-icon ${milestone.is_completed ? 'completed' : 'pending'}`} />
+                      <span className="milestone-summary-main">
+                        <strong>{toTitleCase(milestone.title)}</strong>
+                        <small>
+                          {toTitleCase(milestone.category || 'General')} | {milestone.activity_count || 0} Activities
+                        </small>
+                      </span>
+                      <span className={`milestone-status-badge ${milestone.is_completed ? 'completed' : 'pending'}`}>
+                        {milestone.is_completed
+                          ? `Completed ${milestone.completed_at ? new Date(milestone.completed_at).toLocaleDateString() : ''}`
+                          : 'Pending'}
+                      </span>
+                    </summary>
+
+                    <div className="milestone-collapse-body">
+                      <div className="milestone-evidence-block">
+                        {milestoneEvidence.length > 0 ? (
+                          <div className="submission-card-list">
+                            {milestoneEvidence.map((submission) => {
+                              const fileUrl = getUploadUrl(submission.file_url || submission.file_path);
+                              const fileIsImage = String(submission.file_mime_type || '').startsWith('image/');
+                              const submittedTfn = submission.response_data?.tfnNumber;
+                              const isTfnSubmission = submission.submission_type === 'tfn';
+                              const typeLabel = getSubmissionTypeLabel(submission.submission_type);
+
+                              return (
+                                <div key={submission.id} className="submission-card">
+                                  <div className="submission-card-head">
+                                    <span className={`submission-type-icon type-${submission.submission_type || 'generic'}`} />
+                                    <strong>{typeLabel}</strong>
+                                    <span>{submission.updated_at ? new Date(submission.updated_at).toLocaleString() : 'N/A'}</span>
+                                  </div>
+
+                                  <div className="details-grid">
+                                    {!isTfnSubmission ? (
+                                      <>
+                                        <div className="detail-item">
+                                          <span className="detail-label">File Name:</span>
+                                          <span className="detail-value">{submission.file_name || 'N/A'}</span>
+                                        </div>
+                                        <div className="detail-item">
+                                          <span className="detail-label">File Size:</span>
+                                          <span className="detail-value">{formatFileSize(submission.file_size)}</span>
+                                        </div>
+                                      </>
+                                    ) : null}
+                                    {submission.submission_type === 'wwcc' ? (
+                                      <>
+                                        <div className="detail-item">
+                                          <span className="detail-label">Expiry Month:</span>
+                                          <span className="detail-value">{submission.expiry_month || 'N/A'}</span>
+                                        </div>
+                                        <div className="detail-item">
+                                          <span className="detail-label">Expiry Year:</span>
+                                          <span className="detail-value">{submission.expiry_year || 'N/A'}</span>
+                                        </div>
+                                      </>
+                                    ) : null}
+                                    {isTfnSubmission ? (
+                                      <div className="detail-item">
+                                        <span className="detail-label">TFN:</span>
+                                        <span className="detail-value">{formatTfnDisplay(submittedTfn)}</span>
+                                      </div>
+                                    ) : null}
+                                  </div>
+
+                                  {fileUrl && fileIsImage ? (
+                                    <div className="wwcc-preview-wrap">
+                                      <img src={fileUrl} alt="Milestone submission evidence" className="wwcc-preview-image" />
+                                    </div>
+                                  ) : null}
+
+                                  {fileUrl ? (
+                                    <a href={fileUrl} target="_blank" rel="noreferrer" className="wwcc-view-link">
+                                      Open Uploaded File
+                                    </a>
+                                  ) : isTfnSubmission ? (
+                                    <div className="wwcc-missing-file">TFN is stored as secure data (no file upload required).</div>
+                                  ) : (
+                                    <div className="wwcc-missing-file">No file attached to this submission.</div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <p className="no-data">No uploads or submission evidence for this milestone yet.</p>
+                        )}
+                      </div>
+                    </div>
+                  </details>
+                );
+              })}
             </div>
           </div>
         )}
@@ -643,7 +991,7 @@ const TeacherManagement = () => {
                 <div key={interview.id} className="interview-item">
                   <div className="interview-status">
                     <span className={`badge badge-${interview.status}`}>
-                      {interview.status}
+                      {toTitleCase(interview.status)}
                     </span>
                   </div>
                   <div className="interview-time">
@@ -661,22 +1009,47 @@ const TeacherManagement = () => {
   return (
     <div className="teacher-management">
       <div className="page-header">
-        <h1>Teacher Management</h1>
-        <p>Manage teacher applications and profiles.</p>
+        <div className="page-header-copy">
+          <span className="page-header-badge">Admin Workspace</span>
+          <h1>Teacher Management</h1>
+          <p>Review applications, keep profiles current, and move quickly through the teacher pipeline.</p>
+        </div>
+      </div>
+
+      <div className="teacher-overview-grid">
+        <div className="overview-card">
+          <span className="overview-label">Total teachers</span>
+          <strong>{totalTeachersCount}</strong>
+          <p>Registered across the platform</p>
+        </div>
+        <div className="overview-card">
+          <span className="overview-label">Pending review</span>
+          <strong>{pendingTeachers.length}</strong>
+          <p>Applications waiting for action</p>
+        </div>
+        <div className="overview-card">
+          <span className="overview-label">Visible now</span>
+          <strong>{activeTab === 'pending' ? pendingTeachers.length : allTeachers.length}</strong>
+          <p>
+            {activeTab === 'pending'
+              ? 'Rows in the pending queue'
+              : `${activeTeachersOnPage} active, ${approvedTeachersOnPage} approved on this page`}
+          </p>
+        </div>
       </div>
 
       <div className="tabs">
+        <button
+          className={`tab ${activeTab === 'all' ? 'active' : ''}`}
+          onClick={() => setActiveTab('all')}
+        >
+          All Teachers ({totalTeachersCount})
+        </button>
         <button
           className={`tab ${activeTab === 'pending' ? 'active' : ''}`}
           onClick={() => setActiveTab('pending')}
         >
           Pending Applications ({pendingTeachers.length})
-        </button>
-        <button
-          className={`tab ${activeTab === 'all' ? 'active' : ''}`}
-          onClick={() => setActiveTab('all')}
-        >
-          All Teachers ({allTeachers.length})
         </button>
       </div>
 
@@ -702,6 +1075,23 @@ const TeacherManagement = () => {
             <div className="modal-footer">
               {detailsSource === 'pending' && teacherDetails?.application_status === 'pending' && (
                 <div className="review-footer-content">
+                  <div className="decision-score-card">
+                    <h4>Suitability Score</h4>
+                    <div className="decision-score-main">{acceptanceScore.score}<span>/{acceptanceScore.maxScore}</span></div>
+                    <div className="decision-score-sub">{acceptanceScore.percentage}% overall</div>
+                    <div className={`score-recommendation-badge tone-${acceptanceScore.recommendationTone}`}>
+                      {acceptanceScore.recommendation}
+                    </div>
+                    <ul className="decision-factor-list">
+                      {acceptanceScore.factors.slice(0, 4).map((factor) => (
+                        <li key={factor.name}>
+                          <span>{factor.name}</span>
+                          <strong>+{factor.points}</strong>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
                   <div className="decision-checklist">
                     <h4>Decision Checklist</h4>
                     <ul>

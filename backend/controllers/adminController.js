@@ -1,8 +1,10 @@
 const db = require('../config/db');
+const { sendTeacherWelcomeOnboardingEmail } = require('../services/email');
 const {
   serializeMilestonePayload,
   shapeMilestoneRecord
 } = require('../utils/milestoneContent');
+const { syncFixedTeacherMilestones } = require('../utils/defaultTeacherMilestones');
 
 // Student Interview Management
 const getPendingStudentInterviews = async (req, res) => {
@@ -294,6 +296,30 @@ const approveTeacherInterview = async (req, res) => {
       'UPDATE public.teachers SET interview_completed = true, interview_scheduled = true, application_status = $1 WHERE id = $2',
       ['approved', teacherId]
     );
+
+    try {
+      const teacherContactQuery = `
+        SELECT u.email, u.first_name
+        FROM public.teachers t
+        JOIN public.users u ON t.user_id = u.id
+        WHERE t.id = $1
+      `;
+      const teacherContactResult = await db.query(teacherContactQuery, [teacherId]);
+      const teacherContact = teacherContactResult.rows[0];
+
+      if (teacherContact?.email) {
+        const emailResult = await sendTeacherWelcomeOnboardingEmail({
+          to: teacherContact.email,
+          firstName: teacherContact.first_name
+        });
+
+        if (!emailResult.sent) {
+          console.warn(`Teacher onboarding email not sent for ${teacherContact.email}: ${emailResult.reason}`);
+        }
+      }
+    } catch (emailError) {
+      console.warn(`Failed to send teacher onboarding email after interview approval ${id}:`, emailError.message);
+    }
     
     res.json({
       message: 'Teacher interview approved successfully',
@@ -308,8 +334,11 @@ const approveTeacherInterview = async (req, res) => {
 // Milestone Management
 const getMilestones = async (req, res) => {
   try {
+    await syncFixedTeacherMilestones();
+
     const query = `
       SELECT * FROM public.milestones
+      WHERE is_active = true
       ORDER BY order_index
     `;
     
@@ -591,7 +620,14 @@ const getTeacherById = async (req, res) => {
     
     // Get teacher details with all information
     const teacherQuery = `
-      SELECT t.*, u.email, u.first_name, u.last_name, u.phone_number, u.created_at as user_created_at
+      SELECT
+        t.*,
+        u.email,
+        u.first_name,
+        u.last_name,
+        u.phone_number AS user_phone_number,
+        COALESCE(NULLIF(t.phone_number, ''), NULLIF(u.phone_number, '')) AS contact_phone_number,
+        u.created_at AS user_created_at
       FROM public.teachers t
       JOIN public.users u ON t.user_id = u.id
       WHERE t.id = $1 AND t.is_deleted = false
@@ -615,7 +651,9 @@ const getTeacherById = async (req, res) => {
     `;
     
     const milestoneResult = await db.query(milestoneQuery, [teacherId]);
-    teacher.milestones = milestoneResult.rows;
+    teacher.milestones = milestoneResult.rows.map((milestone) =>
+      shapeMilestoneRecord(milestone, { includeAnswers: false })
+    );
     
     // Get interview history
     const interviewQuery = `
@@ -626,6 +664,25 @@ const getTeacherById = async (req, res) => {
     
     const interviewResult = await db.query(interviewQuery, [teacherId]);
     teacher.interviews = interviewResult.rows;
+
+    // Get milestone submissions so admins can review uploaded evidence and saved responses.
+    const milestoneSubmissionQuery = `
+      SELECT
+        tms.*,
+        m.title AS milestone_title
+      FROM public.teacher_milestone_submissions tms
+      LEFT JOIN public.milestones m ON m.id = tms.milestone_id
+      WHERE tms.teacher_id = $1
+      ORDER BY tms.updated_at DESC
+    `;
+
+    const milestoneSubmissionResult = await db.query(milestoneSubmissionQuery, [teacherId]);
+    const normalizedSubmissions = milestoneSubmissionResult.rows.map((submission) => ({
+      ...submission,
+      file_url: submission.file_path || null
+    }));
+    teacher.milestone_submissions = normalizedSubmissions;
+    teacher.wwcc_submissions = normalizedSubmissions.filter((submission) => submission.submission_type === 'wwcc');
     
     res.json(teacher);
   } catch (error) {

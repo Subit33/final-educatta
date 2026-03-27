@@ -7,7 +7,10 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: linear-gradient(180deg, #f7faff 0%, #eef4fb 100%);
+  background:
+    radial-gradient(circle at top right, rgba(59, 130, 246, 0.18), transparent 26%),
+    radial-gradient(circle at left bottom, rgba(34, 197, 94, 0.08), transparent 24%),
+    linear-gradient(180deg, #f7faff 0%, #eef4fb 100%);
 }
 
 .loading-container p,
@@ -18,10 +21,12 @@
 .error-card {
   width: min(100%, 540px);
   padding: 36px;
-  border-radius: 28px;
-  background: #ffffff;
-  border: 1px solid #dde7f2;
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.08);
+  border-radius: 30px;
+  background:
+    radial-gradient(circle at top, rgba(96, 165, 250, 0.12), transparent 34%),
+    linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  border: 1px solid rgba(191, 219, 254, 0.5);
+  box-shadow: 0 28px 60px rgba(15, 23, 42, 0.1);
   text-align: center;
 }
 
@@ -31,12 +36,73 @@
 }
 
 .teacher-book-interview-page .book-interview-hero {
-  box-shadow: 0 30px 70px rgba(15, 23, 42, 0.2);
+  box-shadow: 0 34px 80px rgba(15, 23, 42, 0.22);
 }
 
 .teacher-book-interview-page .book-interview-summary-card {
   background: rgba(255, 255, 255, 0.14);
   border-color: rgba(255, 255, 255, 0.24);
+}
+
+.teacher-book-interview-page .book-interview-summary-stat.is-last-stat {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.book-interview-summary-mini-calendar {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.book-interview-mini-calendar-chip {
+  width: 56px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+}
+
+.book-interview-mini-calendar-chip span {
+  display: block;
+  text-align: center;
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  font-weight: 800;
+  padding: 5px 0;
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.book-interview-mini-calendar-chip strong {
+  display: block;
+  text-align: center;
+  font-size: 1.06rem;
+  font-weight: 800;
+  padding: 6px 0 7px;
+  color: #ffffff;
+}
+
+.book-interview-mini-calendar-copy {
+  display: grid;
+  gap: 4px;
+}
+
+.book-interview-mini-calendar-copy span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(248, 251, 255, 0.72);
+}
+
+.book-interview-mini-calendar-copy strong {
+  font-size: 0.86rem;
+  color: #ffffff;
 }
 
 .teacher-book-interview-page .book-interview-info-card,
@@ -45,7 +111,15 @@
 .teacher-book-interview-page .book-interview-tips-card,
 .teacher-book-interview-page .book-interview-note-card {
   border-color: rgba(214, 227, 241, 0.95);
-  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.09);
+  box-shadow: 0 22px 52px rgba(15, 23, 42, 0.1);
+}
+
+.teacher-book-interview-page .book-interview-info-card:hover,
+.teacher-book-interview-page .book-interview-steps-card:hover,
+.teacher-book-interview-page .book-interview-calendar-card:hover,
+.teacher-book-interview-page .book-interview-tips-card:hover,
+.teacher-book-interview-page .book-interview-note-card:hover {
+  transform: translateY(-4px);
 }
 
 .teacher-book-interview-page .book-interview-calendar-card,

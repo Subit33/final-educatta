@@ -1,8 +1,26 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import {
+  flexRender,
+  getCoreRowModel,
+  getSortedRowModel,
+  useReactTable
+} from '@tanstack/react-table';
 import api from '../../services/api';
 import '../styles/CourseManagement.css';
 
 const SUPPORTED_CURRENCIES = ['AUD', 'USD', 'EUR', 'GBP', 'NZD', 'CAD'];
+
+const SORT_OPTIONS = [
+  { value: 'default', label: 'Default order' },
+  { value: 'code:asc', label: 'Course Code (A-Z)' },
+  { value: 'code:desc', label: 'Course Code (Z-A)' },
+  { value: 'title:asc', label: 'Title (A-Z)' },
+  { value: 'title:desc', label: 'Title (Z-A)' },
+  { value: 'level:asc', label: 'Year Level (Low-High)' },
+  { value: 'level:desc', label: 'Year Level (High-Low)' },
+  { value: 'class_count:asc', label: 'Classes (Low-High)' },
+  { value: 'class_count:desc', label: 'Classes (High-Low)' }
+];
 
 const CourseManagement = () => {
   // State for courses
@@ -12,6 +30,7 @@ const CourseManagement = () => {
   // State for pagination
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [sorting, setSorting] = useState([]);
 
   // State for filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -348,49 +367,135 @@ const CourseManagement = () => {
     setCurrentPage(1);
   };
 
+  const handleSortSelectionChange = (e) => {
+    const nextValue = e.target.value;
+
+    if (nextValue === 'default') {
+      setSorting([]);
+      return;
+    }
+
+    const [id, direction] = nextValue.split(':');
+    setSorting([{ id, desc: direction === 'desc' }]);
+  };
+
+  const activeSort = sorting[0] || null;
+  const activeSortValue = activeSort ? `${activeSort.id}:${activeSort.desc ? 'desc' : 'asc'}` : 'default';
+
+  const courseColumns = useMemo(
+    () => [
+      {
+        accessorKey: 'code',
+        header: 'Course Code',
+        cell: ({ row }) => row.original.code
+      },
+      {
+        accessorKey: 'title',
+        header: 'Title',
+        cell: ({ row }) => row.original.title
+      },
+      {
+        accessorKey: 'level',
+        header: 'Year Level',
+        cell: ({ row }) => formatLevelDisplay(row.original.level)
+      },
+      {
+        accessorKey: 'class_count',
+        header: 'Classes',
+        cell: ({ row }) => row.original.class_count ?? 0
+      },
+      {
+        id: 'actions',
+        header: 'Actions',
+        enableSorting: false,
+        cell: ({ row }) => (
+          <div className="action-buttons-class">
+            <button
+              className="btn btn-sm btn-view"
+              onClick={() => handleViewCourse(row.original)}
+            >
+              View
+            </button>
+            <button
+              className="btn btn-sm btn-primary"
+              onClick={() => handleEditCourse(row.original)}
+            >
+              Edit
+            </button>
+            <button
+              className="btn btn-sm btn-error"
+              onClick={() => handleDeleteCourse(row.original.id)}
+            >
+              Delete
+            </button>
+          </div>
+        )
+      }
+    ],
+    [handleDeleteCourse, handleEditCourse, handleViewCourse]
+  );
+
+  const courseTable = useReactTable({
+    data: courses,
+    columns: courseColumns,
+    state: { sorting },
+    onSortingChange: setSorting,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel()
+  });
+
   const renderCoursesTable = () => {
     if (loading) return <div className="loading-state">Loading courses...</div>;
     if (courses.length === 0) return <div className="no-data">No courses found.</div>;
 
     return (
       <div className="table-container">
+        <div className="table-toolbar">
+          <div className="table-toolbar-copy">
+            <span className="table-count-pill">{courses.length} courses</span>
+          </div>
+          <div className="table-sort-control">
+            <label htmlFor="course-table-sort">Sort by</label>
+            <select
+              id="course-table-sort"
+              className="table-sort-select"
+              value={activeSortValue}
+              onChange={handleSortSelectionChange}
+            >
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
         <table className="modern-table">
           <thead>
-            <tr>
-              <th>Course Code</th>
-              <th>Title</th>
-              <th>Year Level</th>
-              <th>Classes</th>
-              <th>Actions</th>
-            </tr>
+            {courseTable.getHeaderGroups().map((headerGroup) => (
+              <tr key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  return (
+                    <th key={header.id}>
+                      <span className="header-label">
+                        {header.isPlaceholder
+                          ? null
+                          : flexRender(header.column.columnDef.header, header.getContext())}
+                      </span>
+                    </th>
+                  );
+                })}
+              </tr>
+            ))}
           </thead>
           <tbody>
-            {courses.map((course) => (
-              <tr key={course.id}>
-                <td>{course.code}</td>
-                <td>{course.title}</td>
-                <td>{formatLevelDisplay(course.level)}</td>
-                <td>{course.class_count ?? 0}</td>
-                <td className="action-buttons">
-                  <button 
-                    className="btn btn-sm btn-view" 
-                    onClick={() => handleViewCourse(course)}
-                  >
-                    View
-                  </button>
-                  <button 
-                    className="btn btn-sm btn-primary" 
-                    onClick={() => handleEditCourse(course)}
-                  >
-                    Edit
-                  </button>
-                  <button 
-                    className="btn btn-sm btn-error" 
-                    onClick={() => handleDeleteCourse(course.id)}
-                  >
-                    Delete
-                  </button>
-                </td>
+            {courseTable.getRowModel().rows.map((row) => (
+              <tr key={row.id}>
+                {row.getVisibleCells().map((cell) => (
+                  <td key={cell.id}>
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>
@@ -888,9 +993,7 @@ const renderCourseView = () => {
         </div>
       </div>
 
-      <div className="table-container">
-        {renderCoursesTable()}
-      </div>
+      {renderCoursesTable()}
 
       {totalPages > 1 && (
         <div className="pagination">

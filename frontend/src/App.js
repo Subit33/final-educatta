@@ -20,12 +20,14 @@ import CompleteProfile from './components/student/CompleteProfile';
 import BookSecondInterview from './components/student/BookSecondInterview';
 import StudentInterviewDetails from './components/student/StudentInterviewDetails';
 import StudentPayment from './components/student/StudentPayment';
+import StudentProfile from './components/student/StudentProfile';
 
 // Teacher Components
 import TeacherDashboard from './components/teacher/TeacherDashboard';
 import TeacherMilestones from './components/teacher/TeacherMilestones';
 import TeacherBookInterview from './components/teacher/BookInterview';
 import TeacherCourses from './components/teacher/TeacherCourses';
+import TeacherProfile from './components/teacher/TeacherProfile';
 
 // Admin Components
 import AdminDashboard from './components/admin/AdminDashboard';
@@ -43,13 +45,15 @@ import Settings from './components/admin/Settings';
 import Reports from './components/admin/Reports';
 
 import WeeklySyllabusManagement from './components/admin/WeeklySyllabusManagement';
+import AccessManagement from './components/admin/AccessManagement';
 
 import '@fortawesome/fontawesome-free/css/all.min.css';
+import { Toaster } from 'react-hot-toast';
 
 // --- Route Guard Components ---
 
 const ProtectedRoute = ({ children, requiredRole, allowedStatuses }) => {
-  const { user, loading } = useAuth();
+  const { user, loading, teacherStatus: ctxTeacherStatus } = useAuth();
   const location = useLocation();
   
   if (loading) {
@@ -60,8 +64,13 @@ const ProtectedRoute = ({ children, requiredRole, allowedStatuses }) => {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
   
-  if (requiredRole && user.role !== requiredRole) {
-    return <Navigate to="/dashboard" replace />;
+  if (requiredRole) {
+    const userPermissions = Array.isArray(user.permissions) ? user.permissions : [];
+    const hasAdminPermission = requiredRole === 'admin' && userPermissions.includes('admin.access');
+
+    if (user.role !== requiredRole && !hasAdminPermission) {
+      return <Navigate to="/dashboard" replace />;
+    }
   }
   
   // Check if user status is allowed for this route
@@ -81,8 +90,7 @@ const ProtectedRoute = ({ children, requiredRole, allowedStatuses }) => {
   // Special handling for teacher routes
 // For teachers, check status and redirect accordingly
 if (user.role === 'teacher') {
-  // Get teacher status from localStorage
-  const teacherStatus = localStorage.getItem('teacherStatus') || 'pending';
+  const teacherStatus = ctxTeacherStatus || 'pending';
   
   console.log('Teacher status:', teacherStatus); // Debug log
   console.log('Current path:', location.pathname); // Debug log
@@ -92,8 +100,16 @@ if (user.role === 'teacher') {
     return <Navigate to="/teacher/dashboard" replace />;
   }
   
-  // If trying to access a page not allowed for their status, redirect to dashboard
-  if (teacherStatus === 'pending' && location.pathname !== '/teacher/dashboard') {
+  // Pending teachers should stay on dashboard while waiting for admin approval.
+  if (
+    teacherStatus === 'pending'
+    && location.pathname !== '/teacher/dashboard'
+  ) {
+    return <Navigate to="/teacher/dashboard" replace />;
+  }
+
+  // Only admin-approved teachers can access interview booking.
+  if (location.pathname === '/teacher/book-interview' && teacherStatus !== 'approved') {
     return <Navigate to="/teacher/dashboard" replace />;
   }
   
@@ -129,15 +145,15 @@ const PublicRoute = ({ children }) => {
 // In App.js, update the AuthenticatedLayout component
 
 const AuthenticatedLayout = ({ children }) => {
-  const { user } = useAuth();
+  const { user, teacherStatus: ctxTeacherStatus } = useAuth();
   const location = useLocation();
   
   if (!user) {
     return <Navigate to="/login" replace />;
   }
   
-  // Get teacher status from user object or localStorage
-  const teacherStatus = user.teacherStatus || localStorage.getItem('teacherStatus') || 'pending';
+  // Read from context state so re-renders happen without a page reload
+  const teacherStatus = ctxTeacherStatus || 'pending';
   
   // Get student status from localStorage
   const studentStatus = localStorage.getItem('studentStatus') || 'pending';
@@ -170,24 +186,25 @@ const AuthenticatedLayout = ({ children }) => {
   // Check if the current path is the teacher dashboard page
   const isTeacherDashboardPage = location.pathname === '/teacher/dashboard';
   
-  // Always hide sidebar on teacher interview booking page
-  if (user.role === 'teacher' && isTeacherBookInterviewPage) {
+  // Teachers: only show sidebar when fully active; hide for ALL other statuses
+  if (user.role === 'teacher') {
+    if (!isActiveTeacher) {
+      return (
+        <div className="auth-layout-main auth-layout-main--centered">
+          {children}
+        </div>
+      );
+    }
     return (
-      <div className="auth-layout-main auth-layout-main--centered">
-        {children}
+      <div className="auth-layout-shell">
+        <Sidebar />
+        <div className="auth-layout-main auth-layout-main--with-sidebar">
+          {children}
+        </div>
       </div>
     );
   }
 
-  // If it's a pending teacher, don't render the sidebar for any page
-  if (isPendingTeacher) {
-    return (
-      <div className="auth-layout-main auth-layout-main--centered">
-        {children}
-      </div>
-    );
-  }
-  
   // If it's a pending student, don't render the sidebar for any page
   if (isPendingStudent) {
     return (
@@ -202,45 +219,6 @@ const AuthenticatedLayout = ({ children }) => {
     return (
       <div className="auth-layout-main auth-layout-main--centered">
         {children}
-      </div>
-    );
-  }
-  
-  // If it's an approved teacher on the book interview page, don't render the sidebar
-  if (isApprovedTeacher && isTeacherBookInterviewPage) {
-    return (
-      <div className="auth-layout-main auth-layout-main--centered">
-        {children}
-      </div>
-    );
-  }
-  
-  // If it's a scheduled or completed teacher on the milestones page, don't render the sidebar
-  if ((isScheduledTeacher || isCompletedTeacher) && isTeacherMilestonesPage) {
-    return (
-      <div className="auth-layout-main auth-layout-main--centered">
-        {children}
-      </div>
-    );
-  }
-  
-  // If it's a scheduled or completed teacher on the dashboard page, don't render the sidebar
-  if ((isScheduledTeacher || isCompletedTeacher) && isTeacherDashboardPage) {
-    return (
-      <div className="auth-layout-main auth-layout-main--centered">
-        {children}
-      </div>
-    );
-  }
-  
-  // If it's an active teacher, always show the sidebar
-  if (isActiveTeacher) {
-    return (
-      <div className="auth-layout-shell">
-        <Sidebar />
-        <div className="auth-layout-main auth-layout-main--with-sidebar">
-          {children}
-        </div>
       </div>
     );
   }
@@ -341,7 +319,7 @@ function AppRoutes() {
         <Route path="/student/account" element={
           <ProtectedRoute requiredRole="student" allowedStatuses={['trial', 'pending_approval', 'payment_pending', 'active', 'paid']}>
             <AuthenticatedLayout>
-              <StudentDashboard />
+              <StudentProfile />
             </AuthenticatedLayout>
           </ProtectedRoute>
         } />
@@ -382,6 +360,14 @@ function AppRoutes() {
               </AuthenticatedLayout>
             </ProtectedRoute>
           } />
+          <Route path="/teacher/profile" element={
+            <ProtectedRoute requiredRole="teacher">
+              <AuthenticatedLayout>
+                <TeacherProfile />
+              </AuthenticatedLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/teacher/account" element={<Navigate to="/teacher/profile" replace />} />
         
         {/* Admin Routes */}
         <Route path="/admin/dashboard" element={
@@ -458,6 +444,13 @@ function AppRoutes() {
           <ProtectedRoute requiredRole="admin">
             <AuthenticatedLayout>
               <WeeklySyllabusManagement />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/access" element={
+          <ProtectedRoute requiredRole="admin">
+            <AuthenticatedLayout>
+              <AccessManagement />
             </AuthenticatedLayout>
           </ProtectedRoute>
         } />
@@ -554,8 +547,16 @@ const DashboardSwitch = () => {
       }
     }
     
-    // If trying to access a page not allowed for their status, redirect to dashboard
-    if (teacherStatus === 'pending' && location.pathname !== '/teacher/dashboard') {
+    // Pending teachers should stay on dashboard while waiting for admin approval.
+    if (
+      teacherStatus === 'pending'
+      && location.pathname !== '/teacher/dashboard'
+    ) {
+      return <Navigate to="/teacher/dashboard" replace />;
+    }
+
+    // Only admin-approved teachers can access interview booking.
+    if (location.pathname === '/teacher/book-interview' && teacherStatus !== 'approved') {
       return <Navigate to="/teacher/dashboard" replace />;
     }
     
@@ -597,6 +598,28 @@ function App() {
   return (
     <SiteSettingsProvider>
       <AuthProvider>
+        <Toaster
+          position="top-right"
+          toastOptions={{
+            duration: 3000,
+            style: {
+              fontFamily: "'Inter', -apple-system, sans-serif",
+              fontWeight: 600,
+              fontSize: '0.875rem',
+              borderRadius: '12px',
+              padding: '12px 16px',
+              boxShadow: '0 8px 24px rgba(15,23,42,0.12)',
+            },
+            success: {
+              style: { background: '#f0fdf4', color: '#166534', border: '1px solid #bbf7d0' },
+              iconTheme: { primary: '#22c55e', secondary: '#f0fdf4' },
+            },
+            error: {
+              style: { background: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca' },
+              iconTheme: { primary: '#ef4444', secondary: '#fef2f2' },
+            },
+          }}
+        />
         {navigationReady ? <AppRoutes /> : <div className="app-loading">Loading application...</div>}
       </AuthProvider>
     </SiteSettingsProvider>

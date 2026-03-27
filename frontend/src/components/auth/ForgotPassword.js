@@ -1,17 +1,47 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import '../styles/AuthTheme.css';
 
+const OTP_COOLDOWN_SECONDS = 45;
+
 const ForgotPassword = () => {
   const navigate = useNavigate();
-  const [email, setEmail] = useState('');
+  const initialEmail = useMemo(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('email') || '';
+  }, []);
+
+  const [email, setEmail] = useState(initialEmail);
   const [loading, setLoading] = useState(false);
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+
+    const timerId = window.setInterval(() => {
+      setCooldownSeconds((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(timerId);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(timerId);
+  }, [cooldownSeconds]);
+
   const handleSubmit = async (event) => {
     event.preventDefault();
+
+    if (cooldownSeconds > 0) {
+      setError(`Please wait ${cooldownSeconds}s before requesting another OTP.`);
+      return;
+    }
+
     setLoading(true);
     setError('');
     setMessage('');
@@ -23,6 +53,8 @@ const ForgotPassword = () => {
       if (response.data?.dev_otp) {
         setMessage((prev) => `${prev} Dev OTP: ${response.data.dev_otp}`);
       }
+
+      setCooldownSeconds(OTP_COOLDOWN_SECONDS);
 
       setTimeout(() => {
         navigate(`/reset-password?email=${encodeURIComponent(email.trim())}`);
@@ -55,8 +87,15 @@ const ForgotPassword = () => {
           />
 
           <button type="submit" disabled={loading}>
-            {loading ? 'Sending OTP...' : 'Send OTP'}
+            {loading
+              ? 'Sending OTP...'
+              : cooldownSeconds > 0
+                ? `Request again in ${cooldownSeconds}s`
+                : 'Send OTP'}
           </button>
+          {cooldownSeconds > 0 ? (
+            <small className="auth-otp-hint">OTP requests are rate-limited to prevent spam.</small>
+          ) : null}
         </form>
 
         <div className="auth-theme-footer-link">

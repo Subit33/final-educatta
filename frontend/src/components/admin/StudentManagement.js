@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import api from '../../services/api';
+import toast from 'react-hot-toast';
 import '../styles/StudentManagement.css';
 
 const StudentManagement = () => {
@@ -79,7 +80,7 @@ const StudentManagement = () => {
     // Add a check to ensure we have a valid ID
     if (!studentId) {
       console.error('Error: No student ID provided to handleViewDetails');
-      alert('Error: Invalid student ID.');
+      toast.error('Error: Invalid student ID.');
       return;
     }
 
@@ -90,27 +91,9 @@ const StudentManagement = () => {
       setDetailsTab('personal');
       setShowDetailsModal(true);
     } catch (error) {
-      // This is the important part for debugging
       console.error('Error fetching student details:', error);
-      
-      // Check if the error has a response from the server
-      if (error.response) {
-        console.error('Error Response Data:', error.response.data);
-        console.error('Error Response Status:', error.response.status);
-        console.error('Error Response Headers:', error.response.headers);
-        
-        // Show a more specific error message to the user
-        const errorMessage = error.response.data?.message || `Server error with status ${error.response.status}`;
-        alert(`Failed to load student details: ${errorMessage}`);
-      } else if (error.request) {
-        // The request was made but no response was received
-        console.error('Error Request:', error.request);
-        alert('Failed to load student details: No response from server. Please check your network connection.');
-      } else {
-        // Something happened in setting up the request that triggered an Error
-        console.error('Error Message:', error.message);
-        alert(`Failed to load student details: ${error.message}`);
-      }
+      const errorMessage = error.response?.data?.message || error.message || 'Unknown error';
+      toast.error(`Failed to load student details: ${errorMessage}`);
     }
   };
 
@@ -129,11 +112,11 @@ const StudentManagement = () => {
       });
       
       setShowStatusModal(false);
-      fetchStudents(); // Refresh list
-      alert('Student status updated successfully');
+      fetchStudents();
+      toast.success('Student status updated successfully.');
     } catch (error) {
       console.error('Error updating student status:', error);
-      alert('Failed to update student status');
+      toast.error('Failed to update student status.');
     } finally {
       setActionLoading(prev => ({ ...prev, status: false }));
     }
@@ -146,11 +129,11 @@ const StudentManagement = () => {
       
       setShowDeleteModal(false);
       setSelectedStudent(null);
-      fetchStudents(); // Refresh list
-      alert('Student deleted successfully');
+      fetchStudents();
+      toast.success('Student deleted successfully.');
     } catch (error) {
       console.error('Error deleting student:', error);
-      alert('Failed to delete student');
+      toast.error('Failed to delete student.');
     } finally {
       setActionLoading(prev => ({ ...prev, delete: false }));
     }

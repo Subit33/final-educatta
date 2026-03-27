@@ -11,7 +11,7 @@ const TeacherDashboard = () => {
   const [error, setError] = useState(null);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const { logout, updateTeacherStatus } = useAuth();
 
   // Define all handlers at the top to avoid "used before defined" warnings
   const handleLogoutClick = () => {
@@ -27,6 +27,32 @@ const TeacherDashboard = () => {
   const cancelLogout = () => {
     setShowLogoutModal(false);
   };
+
+  const renderLogoutModal = () => (
+    showLogoutModal ? (
+      <div className="logout-modal" onClick={cancelLogout}>
+        <div className="logout-modal-content" onClick={(event) => event.stopPropagation()}>
+          <button type="button" className="logout-modal-close" onClick={cancelLogout} aria-label="Close logout modal">
+            ×
+          </button>
+          <div className="logout-modal-icon-shell">
+            <span className="logout-modal-icon">↗</span>
+          </div>
+          <div className="logout-modal-badge">Teacher Portal</div>
+          <h3>Ready to sign out?</h3>
+          <p>We will keep your milestones, interview progress, and account updates exactly where you left them.</p>
+          <div className="logout-modal-note">
+            <strong>Your progress is safe</strong>
+            <span>You can come back later and continue without losing your place.</span>
+          </div>
+          <div className="logout-modal-actions">
+            <button className="cancel-logout" onClick={cancelLogout}>Stay here</button>
+            <button className="confirm-logout" onClick={confirmLogout}>Logout</button>
+          </div>
+        </div>
+      </div>
+    ) : null
+  );
 
   const handleBookInterview = () => {
     navigate('/teacher/book-interview');
@@ -46,9 +72,9 @@ const TeacherDashboard = () => {
       const response = await api.get('/teachers/me');
       setTeacher(response.data);
       
-      // Store the application status in localStorage for use in routing
+      // Update context + localStorage so sidebar re-renders without a page reload
       const teacherStatus = response.data.application_status || 'pending';
-      localStorage.setItem('teacherStatus', teacherStatus);
+      updateTeacherStatus(teacherStatus);
       
       // Add debug logging
       console.log('Teacher data:', response.data);
@@ -109,12 +135,12 @@ const TeacherDashboard = () => {
     ? Math.round((milestonesCompleted / totalMilestones) * 100)
     : 0;
 
-  // Show interview tips page for pending teachers
-  if (applicationStatus === 'pending') {
+  // Pending teachers must wait for admin approval before booking an interview.
+  if (applicationStatus === 'pending' && !interviewScheduled) {
     return (
       <div className="teacher-dashboard pending-status">
         <div className="dashboard-header">
-          <h1>Teacher Application Status</h1>
+          <h1>Application Under Review</h1>
           <button className="logout-button" onClick={handleLogoutClick}>
             <span className="logout-icon">🚪</span>
             Logout
@@ -122,36 +148,22 @@ const TeacherDashboard = () => {
         </div>
         
         <div className="status-card pending-card">
-          <span className="status-eyebrow">Application Update</span>
-          <h2>Your Application is Under Review</h2>
-          <p className="status-lead">Thank you for your interest in joining our team. Your application is currently being reviewed by our admin team.</p>
-          <p>You will receive an email notification once a decision has been made.</p>
+          <span className="status-eyebrow">Pending approval</span>
+          <h2>Your Registration Is Being Reviewed</h2>
+          <p className="status-lead">Thanks for registering with Educatta. Once an admin approves your application, interview booking will unlock automatically.</p>
           
           <div className="interview-tips pending-tips">
-            <h3>Interview Tips</h3>
+            <h3>While You Wait</h3>
             <ul>
-              <li>Research our organization and values</li>
-              <li>Prepare examples of your teaching experience</li>
-              <li>Be ready to discuss your teaching philosophy</li>
-              <li>Have questions prepared about the role</li>
-              <li>Dress professionally for the interview</li>
+              <li>Keep your profile details and teaching subjects up to date</li>
+              <li>Prepare examples of your tutoring and mentoring experience</li>
+              <li>Think through your preferred availability and weekly hours</li>
+              <li>Watch your email for the approval update</li>
             </ul>
           </div>
         </div>
 
-        {/* Logout Modal */}
-        {showLogoutModal && (
-          <div className="logout-modal">
-            <div className="logout-modal-content">
-              <h3>Confirm Logout</h3>
-              <p>Are you sure you want to logout?</p>
-              <div className="logout-modal-actions">
-                <button className="cancel-logout" onClick={cancelLogout}>Cancel</button>
-                <button className="confirm-logout" onClick={confirmLogout}>Logout</button>
-              </div>
-            </div>
-          </div>
-        )}
+        {renderLogoutModal()}
       </div>
     );
   }
@@ -187,19 +199,7 @@ const TeacherDashboard = () => {
           </div>
         </div>
 
-        {/* Logout Modal */}
-        {showLogoutModal && (
-          <div className="logout-modal">
-            <div className="logout-modal-content">
-              <h3>Confirm Logout</h3>
-              <p>Are you sure you want to logout?</p>
-              <div className="logout-modal-actions">
-                <button className="cancel-logout" onClick={cancelLogout}>Cancel</button>
-                <button className="confirm-logout" onClick={confirmLogout}>Logout</button>
-              </div>
-            </div>
-          </div>
-        )}
+        {renderLogoutModal()}
       </div>
     );
   }
@@ -221,6 +221,9 @@ const TeacherDashboard = () => {
           <p>Date: {teacher.interview_time ? new Date(teacher.interview_time).toLocaleDateString() : 'N/A'}</p>
           <p>Time: {teacher.interview_time ? new Date(teacher.interview_time).toLocaleTimeString() : 'N/A'}</p>
           <p>You will receive a calendar invitation with interview details.</p>
+          <button onClick={handleMilestones} className="primary-button" style={{ marginTop: '1rem' }}>
+            Continue to Milestones
+          </button>
           
           <div className="interview-tips">
             <h3>Interview Tips</h3>
@@ -234,19 +237,7 @@ const TeacherDashboard = () => {
           </div>
         </div>
 
-        {/* Logout Modal */}
-        {showLogoutModal && (
-          <div className="logout-modal">
-            <div className="logout-modal-content">
-              <h3>Confirm Logout</h3>
-              <p>Are you sure you want to logout?</p>
-              <div className="logout-modal-actions">
-                <button className="cancel-logout" onClick={cancelLogout}>Cancel</button>
-                <button className="confirm-logout" onClick={confirmLogout}>Logout</button>
-              </div>
-            </div>
-          </div>
-        )}
+        {renderLogoutModal()}
       </div>
     );
   }
@@ -291,25 +282,13 @@ const TeacherDashboard = () => {
         </div>
       </div>
 
-      {/* Logout Modal */}
-      {showLogoutModal && (
-        <div className="logout-modal">
-          <div className="logout-modal-content">
-            <h3>Confirm Logout</h3>
-            <p>Are you sure you want to logout?</p>
-            <div className="logout-modal-actions">
-              <button className="cancel-logout" onClick={cancelLogout}>Cancel</button>
-                <button className="confirm-logout" onClick={confirmLogout}>Logout</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {renderLogoutModal()}
     </div>
   );
 }
 
-// Show full dashboard for active teachers
-if (applicationStatus === 'active' || milestonesCompleted === totalMilestones) {
+// Show full dashboard for active teachers only
+if (applicationStatus === 'active') {
   return (
     <div className="teacher-dashboard">
       <div className="dashboard-header">
@@ -353,19 +332,7 @@ if (applicationStatus === 'active' || milestonesCompleted === totalMilestones) {
         </div>
       </div>
 
-      {/* Logout Modal */}
-      {showLogoutModal && (
-        <div className="logout-modal">
-          <div className="logout-modal-content">
-            <h3>Confirm Logout</h3>
-            <p>Are you sure you want to logout?</p>
-            <div className="logout-modal-actions">
-              <button className="cancel-logout" onClick={cancelLogout}>Cancel</button>
-                <button className="confirm-logout" onClick={confirmLogout}>Logout</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {renderLogoutModal()}
     </div>
   );
 }
@@ -388,19 +355,7 @@ if (applicationStatus === 'rejected') {
         <p>Thank you for your interest in joining our team.</p>
       </div>
 
-      {/* Logout Modal */}
-      {showLogoutModal && (
-        <div className="logout-modal">
-          <div className="logout-modal-content">
-            <h3>Confirm Logout</h3>
-            <p>Are you sure you want to logout?</p>
-            <div className="logout-modal-actions">
-              <button className="cancel-logout" onClick={cancelLogout}>Cancel</button>
-                <button className="confirm-logout" onClick={confirmLogout}>Logout</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {renderLogoutModal()}
     </div>
   );
 }
@@ -422,19 +377,7 @@ return (
       <p>If you believe this is an error, please contact support.</p>
     </div>
 
-    {/* Logout Modal */}
-    {showLogoutModal && (
-      <div className="logout-modal">
-        <div className="logout-modal-content">
-          <h3>Confirm Logout</h3>
-          <p>Are you sure you want to logout?</p>
-          <div className="logout-modal-actions">
-            <button className="cancel-logout" onClick={cancelLogout}>Cancel</button>
-                <button className="confirm-logout" onClick={confirmLogout}>Logout</button>
-            </div>
-          </div>
-        </div>
-      )}
+    {renderLogoutModal()}
     </div>
   );
 };

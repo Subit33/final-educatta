@@ -14,8 +14,11 @@
 
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  background-color: var(--admin-bg);
+  min-height: 100vh;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 28px;
+  background: linear-gradient(180deg, #f8fafc 0%, #f3f6fb 100%);
   font-family: 'Inter', 'Roboto', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
   color: var(--sim-text);
 }
@@ -23,17 +26,20 @@
 .page-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  padding: 20px 24px;
-  background-color: var(--sim-surface);
-  box-shadow: var(--sim-shadow-sm);
-  border-bottom: 1px solid var(--sim-border);
+  align-items: flex-start;
+  padding: 28px 30px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.05);
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  border-radius: 18px;
+  margin-bottom: 18px;
 }
 
 .page-header h1 {
   margin: 0;
-  font-size: 28px;
-  font-weight: 500;
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
   color: var(--sim-text);
 }
 
@@ -44,7 +50,7 @@
 
 .interview-container {
   flex: 1;
-  padding: 24px;
+  padding: 0;
   overflow-y: auto;
 }
 
@@ -91,8 +97,8 @@
 
 .table-container {
   background-color: var(--sim-surface);
-  border-radius: 12px;
-  box-shadow: var(--sim-shadow-md);
+  border-radius: 18px;
+  box-shadow: none;
   overflow: hidden;
   border: 1px solid var(--sim-border);
 }
@@ -119,7 +125,7 @@
 }
 
 .interview-table tr:hover {
-  background-color: var(--sim-surface-soft);
+  background-color: #f8fafc;
 }
 
 .interview-type {

@@ -14,6 +14,19 @@ const TEACHER_STEPS = [
   { title: 'Profile', subtitle: 'Availability & summary' }
 ];
 
+const TEACHING_SUBJECTS = [
+  'Maths',
+  'English',
+  'Science',
+  'Physics',
+  'Chemistry',
+  'Biology',
+];
+
+const AVAILABLE_DAYS = [
+  'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'
+];
+
 const Register = () => {
   const [searchParams] = useSearchParams();
   const [formData, setFormData] = useState({
@@ -88,7 +101,7 @@ const Register = () => {
     max_hours: false
   });
 
-  const { register } = useAuth();
+  const { register, logout } = useAuth();
   const { siteName } = useSiteSettings();
   const navigate = useNavigate();
 
@@ -266,9 +279,18 @@ const Register = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (isTeacher && !isTeacherLastStep) {
-      handleTeacherNext();
-      return;
+    if (isTeacher) {
+      const stepError = validateTeacherStep();
+      if (stepError) {
+        setError(stepError);
+        return;
+      }
+
+      if (!isTeacherLastStep) {
+        setError('');
+        setTeacherStep((prev) => Math.min(prev + 1, TEACHER_STEPS.length - 1));
+        return;
+      }
     }
 
     if (formData.password !== formData.confirmPassword) {
@@ -278,14 +300,8 @@ const Register = () => {
     setLoading(true);
     const result = await register(formData);
     if (result.success) {
-      // Don't redirect to dashboard, redirect to interview booking
-      if (formData.role === 'student') {
-        navigate('/student/book-interview');
-      } else if (formData.role === 'teacher') {
-        navigate('/teacher/dashboard');
-      } else {
-        navigate('/admin/dashboard');
-      }
+      logout();
+      navigate('/login');
     } else {
       setError(result.message);
     }
@@ -356,6 +372,15 @@ const Register = () => {
     setTeacherStep((prev) => Math.max(prev - 1, 0));
   };
 
+  const handleDayToggle = (day) => {
+    setFormData(prev => {
+      const days = prev.available_days.includes(day)
+        ? prev.available_days.filter(d => d !== day)
+        : [...prev.available_days, day];
+      return { ...prev, available_days: days };
+    });
+  };
+
   const isTeacherLastStep = teacherStep === TEACHER_STEPS.length - 1;
 
   return (
@@ -420,16 +445,26 @@ const Register = () => {
 
           {isTeacher && (
             <div className="teacher-steps">
-              <div className="teacher-steps-header">
-                <strong>Step {teacherStep + 1} of {TEACHER_STEPS.length}</strong>
-                <span>{TEACHER_STEPS[teacherStep].title} · {TEACHER_STEPS[teacherStep].subtitle}</span>
-              </div>
-              <div className="teacher-steps-track" aria-hidden="true">
-                <span style={{ width: `${((teacherStep + 1) / TEACHER_STEPS.length) * 100}%` }} />
+              <div className="step-indicator">
+                {TEACHER_STEPS.map((step, idx) => (
+                  <React.Fragment key={idx}>
+                    {idx > 0 && (
+                      <div className={`step-connector${idx <= teacherStep ? ' completed' : ''}`} />
+                    )}
+                    <div className={`step-bubble${idx < teacherStep ? ' completed' : ''}${idx === teacherStep ? ' active' : ''}`}>
+                      <div className="step-bubble-circle">
+                        {idx < teacherStep ? <i className="fas fa-check" /> : idx + 1}
+                      </div>
+                      <span className="step-label">{step.title}</span>
+                    </div>
+                  </React.Fragment>
+                ))}
               </div>
             </div>
           )}
 
+          {(isStudent || teacherStep === 0) && (
+            <>
           <div className="form-row">
             <div className="form-group">
               <label htmlFor="first_name">First Name</label>
@@ -546,6 +581,8 @@ const Register = () => {
               </div>
             </div>
           </div>
+            </>
+          )}
 
           {isStudent && (
             <>
@@ -696,27 +733,26 @@ const Register = () => {
                     </div>
                   </div>
 
-                  <div className="form-group">
-                    <label htmlFor="date_of_birth">Date of Birth</label>
-                    <div className={`input-container ${isFocused.date_of_birth ? 'focused' : ''}`}>
-                      <input
-                        type="date"
-                        id="date_of_birth"
-                        name="date_of_birth"
-                        className="form-input"
-                        value={formData.date_of_birth}
-                        onChange={handleChange}
-                        onFocus={handleChange}
-                        onBlur={handleBlur}
-                        required
-                      />
-                      <div className="input-icon">
-                        <i className="fas fa-calendar"></i>
+                  <div className="form-row compact-personal-row">
+                    <div className="form-group">
+                      <label htmlFor="date_of_birth">Date of Birth</label>
+                      <div className={`input-container ${isFocused.date_of_birth ? 'focused' : ''}`}>
+                        <input
+                          type="date"
+                          id="date_of_birth"
+                          name="date_of_birth"
+                          className="form-input"
+                          value={formData.date_of_birth}
+                          onChange={handleChange}
+                          onFocus={handleChange}
+                          onBlur={handleBlur}
+                          required
+                        />
+                        <div className="input-icon">
+                          <i className="fas fa-calendar"></i>
+                        </div>
                       </div>
                     </div>
-                  </div>
-
-                  <div className="form-row">
                     <div className="form-group">
                       <label htmlFor="gender">Gender</label>
                       <div className={`input-container ${isFocused.gender ? 'focused' : ''}`}>
@@ -804,22 +840,30 @@ const Register = () => {
                   </div>
 
                   <div className="form-group">
-                    <label htmlFor="teaching_subjects">What subjects would you like to teach? (comma-separated)</label>
-                    <div className={`input-container ${isFocused.teaching_subjects ? 'focused' : ''}`}>
-                      <input
-                        type="text"
-                        id="teaching_subjects"
-                        name="teaching_subjects"
-                        className="form-input"
-                        value={formData.teaching_subjects.join(', ')}
-                        onChange={handleChange}
-                        onFocus={handleChange}
-                        onBlur={handleBlur}
-                        placeholder="e.g., Primary (1-6) Maths, Secondary (7-12) English"
-                      />
-                      <div className="input-icon">
-                        <i className="fas fa-book"></i>
-                      </div>
+                    <label>What subjects would you like to teach?</label>
+                    <div className="checkbox-grid">
+                      {TEACHING_SUBJECTS.map(subject => (
+                        <label
+                          key={subject}
+                          className={`checkbox-option${formData.teaching_subjects.includes(subject) ? ' selected' : ''}`}
+                        >
+                          <input
+                            type="checkbox"
+                            value={subject}
+                            checked={formData.teaching_subjects.includes(subject)}
+                            onChange={(e) => {
+                              const { value, checked } = e.target;
+                              setFormData(prev => ({
+                                ...prev,
+                                teaching_subjects: checked
+                                  ? [...prev.teaching_subjects, value]
+                                  : prev.teaching_subjects.filter(s => s !== value)
+                              }));
+                            }}
+                          />
+                          <span>{subject}</span>
+                        </label>
+                      ))}
                     </div>
                   </div>
 
@@ -926,7 +970,7 @@ const Register = () => {
                           </div>
                         </div>
                       </div>
-                      <div className="form-row">
+                      <div className="form-row aligned-work-row">
                         <div className="form-group">
                           <label htmlFor="current_job_duration">How long have you been there?</label>
                           <div className={`input-container ${isFocused.current_job_duration ? 'focused' : ''}`}>
@@ -1119,23 +1163,24 @@ const Register = () => {
                   </div>
 
                   <div className="form-group">
-                    <label htmlFor="available_days">Available days to tutor (comma-separated)</label>
-                    <div className={`input-container ${isFocused.available_days ? 'focused' : ''}`}>
-                      <input
-                        type="text"
-                        id="available_days"
-                        name="available_days"
-                        className="form-input"
-                        value={formData.available_days.join(', ')}
-                        onChange={handleChange}
-                        onFocus={handleChange}
-                        onBlur={handleBlur}
-                        placeholder="e.g., Monday, Wednesday, Friday"
-                      />
-                      <div className="input-icon">
-                        <i className="fas fa-calendar-day"></i>
-                      </div>
+                    <label>Available days to tutor</label>
+                    <div className="day-picker">
+                      {AVAILABLE_DAYS.map(day => (
+                        <button
+                          key={day}
+                          type="button"
+                          className={`day-pill${formData.available_days.includes(day) ? ' selected' : ''}`}
+                          onClick={() => handleDayToggle(day)}
+                        >
+                          {day.slice(0, 3).toUpperCase()}
+                        </button>
+                      ))}
                     </div>
+                    {formData.available_days.length > 0 && (
+                      <p className="day-picker-summary">
+                        {formData.available_days.join(', ')}
+                      </p>
+                    )}
                   </div>
 
                   <div className="form-group">

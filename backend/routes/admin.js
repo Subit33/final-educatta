@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const authenticate = require('../middleware/auth');
 const checkRole = require('../middleware/roleCheck');
+const authorize = require('../middleware/authorize');
 
 const multer = require('multer');
 const upload = multer({ 
@@ -39,9 +40,6 @@ const {
   
   // Milestone Management
   getMilestones,
-  createMilestone,
-  updateMilestone,
-  deleteMilestone,
   
   // General Interview Management
   rejectInterview,
@@ -96,6 +94,14 @@ const {
   getFinancialSummary
 } = require('../controllers/reportsController');
 
+const {
+  getAccessReferenceData,
+  getUsersAccessList,
+  createAccessUser,
+  updateUserAccess,
+  createBranch
+} = require('../controllers/accessController');
+
 // Import weekly syllabus controller functions with a different name for getCourses
 const {
   getAllWeeklySyllabus,
@@ -129,9 +135,6 @@ router.put('/interviews/teachers/:id/approve', authenticate, checkRole('admin'),
 
 // --- Milestone Management Routes ---
 router.get('/milestones', authenticate, checkRole('admin'), getMilestones);
-router.post('/milestones', authenticate, checkRole('admin'), createMilestone);
-router.put('/milestones/:id', authenticate, checkRole('admin'), updateMilestone);
-router.delete('/milestones/:id', authenticate, checkRole('admin'), deleteMilestone);
 
 // --- Student Management Routes ---
 router.get('/students', authenticate, checkRole('admin'), getAllStudents);
@@ -189,6 +192,13 @@ router.post('/weekly-syllabus/batch-update', authenticate, checkRole('admin'), b
 router.post('/weekly-syllabus/:id/student-booklet', authenticate, checkRole('admin'), upload.single('file'), uploadStudentBooklet);
 router.post('/weekly-syllabus/:id/teacher-lesson-plan', authenticate, checkRole('admin'), upload.single('file'), uploadTeacherLessonPlan);
 router.get('/weekly-syllabus/reference/courses', authenticate, checkRole('admin'), getCoursesForWeeklySyllabus);
+
+// --- Access Management Routes ---
+router.get('/access/reference', authenticate, authorize('users.read'), getAccessReferenceData);
+router.get('/access/users', authenticate, authorize('users.read'), getUsersAccessList);
+router.post('/access/users', authenticate, authorize('users.create'), createAccessUser);
+router.put('/access/users/:id', authenticate, authorize('users.assign_roles'), updateUserAccess);
+router.post('/access/branches', authenticate, authorize('branches.create'), createBranch);
 
 // --- Debug/Test Routes (Optional) ---
 router.get('/debug/interviews', authenticate, checkRole('admin'), async (req, res) => {

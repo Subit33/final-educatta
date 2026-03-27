@@ -1,4 +1,7 @@
 const router = require('express').Router();
+const fs = require('fs');
+const path = require('path');
+const multer = require('multer');
 const authenticate = require('../middleware/auth');
 const checkRole = require('../middleware/roleCheck');
 const db = require('../config/db');
@@ -6,6 +9,7 @@ const {
   getStudentProfile,
   bookInterview,
   updateStudentProfile,
+  uploadStudentProfilePicture,
   completeProfile,
   getUpcomingClasses,
   getRecentAssignments,
@@ -16,6 +20,49 @@ const {
   getPaymentStatus
 } = require('../controllers/studentController');
 
+const profilePictureUploadDir = path.join(__dirname, '..', 'uploads', 'profile_pictures');
+fs.mkdirSync(profilePictureUploadDir, { recursive: true });
+
+const profilePictureStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    cb(null, profilePictureUploadDir);
+  },
+  filename: (req, file, cb) => {
+    const extension = path.extname(file.originalname || '').toLowerCase();
+    const safeBase = String(req.user?.id || 'student').replace(/[^a-zA-Z0-9_-]/g, '');
+    cb(null, `${safeBase}-profile-${Date.now()}${extension}`);
+  }
+});
+
+const profilePictureUpload = multer({
+  storage: profilePictureStorage,
+  limits: { fileSize: 3 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const allowedMimeTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+    if (!allowedMimeTypes.includes(file.mimetype)) {
+      cb(new Error('Profile picture must be a PNG, JPG, or WebP image.'));
+      return;
+    }
+    cb(null, true);
+  }
+});
+
+const handleProfilePictureUpload = (req, res, next) => {
+  profilePictureUpload.single('profilePicture')(req, res, (error) => {
+    if (!error) {
+      next();
+      return;
+    }
+
+    if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+      res.status(400).json({ message: 'Profile picture must be 3MB or smaller.' });
+      return;
+    }
+
+    res.status(400).json({ message: error.message || 'Unable to upload profile picture.' });
+  });
+};
+
 // Get student profile
 router.get('/me', authenticate, checkRole('student'), getStudentProfile);
 
@@ -24,6 +71,7 @@ router.post('/interview', authenticate, checkRole('student'), bookInterview);
 
 // Update student profile
 router.put('/profile', authenticate, checkRole('student'), updateStudentProfile);
+router.post('/profile-picture', authenticate, checkRole('student'), handleProfilePictureUpload, uploadStudentProfilePicture);
 
 router.post('/profile-complete', authenticate, checkRole('student'), completeProfile);
 

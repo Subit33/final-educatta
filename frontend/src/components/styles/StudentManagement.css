@@ -14,16 +14,24 @@
   --sm-shadow-md: var(--admin-shadow-md);
 
   min-height: 100vh;
-  padding: 20px;
-  background: var(--sm-bg);
+  padding: 28px;
+  max-width: 1360px;
+  margin: 0 auto;
+  background: linear-gradient(180deg, #f8fafc 0%, #f3f6fb 100%);
   color: var(--sm-text);
   font-family: 'Inter', 'Roboto', 'Segoe UI', sans-serif;
 }
 
 .student-management h2 {
   margin: 0 0 18px;
-  font-size: 1.55rem;
-  font-weight: 700;
+  padding: 28px 30px;
+  border-radius: 18px;
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.05);
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
   color: var(--sm-text);
 }
 
@@ -43,7 +51,7 @@
   background: var(--sm-surface);
   border: 1px solid var(--sm-border);
   border-radius: 12px;
-  box-shadow: var(--sm-shadow-sm);
+  box-shadow: none;
   padding: 0 14px;
 }
 
@@ -71,8 +79,8 @@
 .student-list {
   background: var(--sm-surface);
   border: 1px solid var(--sm-border);
-  border-radius: 14px;
-  box-shadow: var(--sm-shadow-sm);
+  border-radius: 16px;
+  box-shadow: none;
   overflow: hidden;
 }
 
@@ -107,7 +115,7 @@
 }
 
 .student-list tbody tr:hover {
-  background: var(--sm-surface-soft);
+  background: #f8fafc;
 }
 
 .student-list tbody tr:last-child td {

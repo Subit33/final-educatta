@@ -5,6 +5,27 @@ import { useSiteSettings } from '../../context/SiteSettingsContext';
 import EducattaLogo from './EducattaLogo';
 import './Sidebar.css';
 
+const resolveAssetUrl = (assetPath) => {
+  if (!assetPath) {
+    return '';
+  }
+
+  if (/^https?:\/\//i.test(assetPath)) {
+    return assetPath;
+  }
+
+  const apiBaseUrl = String(process.env.REACT_APP_API_URL || '').trim().replace(/\/$/, '');
+  if (apiBaseUrl) {
+    return `${apiBaseUrl.replace(/\/api$/, '')}${assetPath}`;
+  }
+
+  if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
+    return `http://localhost:5001${assetPath}`;
+  }
+
+  return assetPath;
+};
+
 const Sidebar = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -74,10 +95,10 @@ const Sidebar = () => {
           path: '/teacher/reports'
         },
         { 
-          id: 'account', 
-          label: 'Account', 
+          id: 'profile', 
+          label: 'Profile', 
           icon: '👤',
-          path: '/teacher/account'
+          path: '/teacher/profile'
         },
       ];
     } else if (user.role === 'admin') {
@@ -147,6 +168,12 @@ const Sidebar = () => {
           label: 'Settings', 
           icon: '⚙️',
           path: '/admin/settings'
+        },
+        {
+          id: 'access',
+          label: 'Access',
+          icon: '🔐',
+          path: '/admin/access'
         },
       ];
     } else {
@@ -277,6 +304,14 @@ const Sidebar = () => {
     setShowLogoutConfirm(false);
   };
 
+  const getPortalLabel = () => {
+    if (!user?.role) {
+      return 'Portal';
+    }
+
+    return `${user.role.charAt(0).toUpperCase()}${user.role.slice(1)} Portal`;
+  };
+
   const toggleSidebar = () => {
     setIsCollapsed(!isCollapsed);
   };
@@ -288,6 +323,9 @@ const Sidebar = () => {
     // For hash-based navigation (legacy)
     return location.hash === `#${item.id}`;
   };
+
+  const profilePictureUrl = resolveAssetUrl(user?.profile_picture);
+  const initials = user ? `${user.first_name.charAt(0)}${user.last_name.charAt(0)}` : 'U';
 
   return (
     <aside className={`sidebar ${isCollapsed ? 'collapsed' : ''}`}>
@@ -324,7 +362,11 @@ const Sidebar = () => {
         {!isCollapsed && (
           <div className="user-profile">
             <div className="user-avatar">
-              {user ? `${user.first_name.charAt(0)}${user.last_name.charAt(0)}` : 'U'}
+              {profilePictureUrl ? (
+                <img src={profilePictureUrl} alt={user ? `${user.first_name} ${user.last_name}` : 'User'} className="user-avatar-image" />
+              ) : (
+                initials
+              )}
             </div>
             <div className="user-info">
               <p className="user-name">{user ? `${user.first_name} ${user.last_name}` : 'User'}</p>
@@ -340,19 +382,25 @@ const Sidebar = () => {
         </button>
       </div>
 
-      {/* Logout Confirmation Modal */}
       {showLogoutConfirm && (
-        <div className="modal-overlay">
-          <div className="modal">
-            <div className="modal-header">
-              <h3>Confirm Logout</h3>
+        <div className="sidebar-logout-overlay" onClick={cancelLogout}>
+          <div className="sidebar-logout-modal" onClick={(event) => event.stopPropagation()}>
+            <button type="button" className="sidebar-logout-close" onClick={cancelLogout} aria-label="Close logout modal">
+              ×
+            </button>
+            <div className="sidebar-logout-icon-shell">
+              <span className="sidebar-logout-icon">↗</span>
             </div>
-            <div className="modal-body">
-              <p>Are you sure you want to logout?</p>
+            <div className="sidebar-logout-badge">{getPortalLabel()}</div>
+            <h3>Ready to sign out?</h3>
+            <p>Your account state and progress are saved. You can sign back in any time to continue.</p>
+            <div className="sidebar-logout-note">
+              <strong>Nothing will be lost</strong>
+              <span>You can return later and pick up exactly where you left off.</span>
             </div>
-            <div className="modal-footer">
-              <button className="btn btn-secondary" onClick={cancelLogout}>Cancel</button>
-              <button className="btn btn-primary" onClick={confirmLogout}>Logout</button>
+            <div className="sidebar-logout-actions">
+              <button className="sidebar-logout-cancel" onClick={cancelLogout}>Stay here</button>
+              <button className="sidebar-logout-confirm" onClick={confirmLogout}>Logout</button>
             </div>
           </div>
         </div>

@@ -3,9 +3,9 @@
 .milestone-management {
   min-height: 100vh;
   padding: 24px;
-  max-width: 1440px;
+  max-width: 1360px;
   margin: 0 auto;
-  background: var(--admin-bg);
+  background: linear-gradient(180deg, #f8fafc 0%, #f3f6fb 100%);
   color: var(--admin-text);
   font-family: 'Inter', 'Roboto', sans-serif;
 }
@@ -23,10 +23,10 @@
 
 .milestone-summary-card {
   padding: 20px;
-  border-radius: 22px;
+  border-radius: 16px;
   border: 1px solid var(--admin-border);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(245, 248, 255, 0.95));
-  box-shadow: var(--admin-shadow-sm);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.04);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -48,7 +48,7 @@
 .milestone-notice {
   margin-bottom: 18px;
   padding: 14px 16px;
-  border-radius: 16px;
+  border-radius: 14px;
   border: 1px solid rgba(37, 99, 235, 0.14);
   background: rgba(37, 99, 235, 0.08);
   color: var(--admin-primary-dark);
@@ -66,8 +66,8 @@
 .milestone-catalog-card {
   background: var(--admin-surface);
   border: 1px solid var(--admin-border);
-  border-radius: 28px;
-  box-shadow: var(--admin-shadow-sm);
+  border-radius: 18px;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.05);
   padding: 24px;
 }
 
@@ -202,9 +202,9 @@
 .activity-card,
 .catalog-item {
   padding: 20px;
-  border-radius: 22px;
+  border-radius: 16px;
   border: 1px solid var(--admin-border);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 251, 255, 0.98));
+  background: rgba(255, 255, 255, 0.94);
 }
 
 .activity-grid {

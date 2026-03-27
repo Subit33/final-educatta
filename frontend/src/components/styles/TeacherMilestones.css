@@ -2,6 +2,11 @@
 
 .teacher-milestones {
   padding: 28px;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at top right, rgba(59, 130, 246, 0.14), transparent 24%),
+    radial-gradient(circle at left bottom, rgba(251, 191, 36, 0.08), transparent 22%),
+    linear-gradient(180deg, #f8fbff 0%, #eef4fb 100%);
   color: #132238;
 }
 
@@ -21,6 +26,19 @@
     linear-gradient(135deg, #0f172a 0%, #1d4ed8 100%);
   color: #f8fbff;
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18);
+  position: relative;
+  overflow: hidden;
+}
+
+.teacher-milestones-hero::after {
+  content: '';
+  position: absolute;
+  width: 260px;
+  height: 260px;
+  right: -80px;
+  top: -120px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.2), transparent 68%);
 }
 
 .teacher-milestones-eyebrow {
@@ -33,6 +51,37 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.teacher-milestones-hero-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
+.teacher-milestones-logout {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 10px 14px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.teacher-milestones-logout:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+.teacher-milestones-logout-icon {
+  font-size: 0.95rem;
 }
 
 .teacher-milestones-hero h1 {
@@ -115,21 +164,39 @@
 }
 
 .teacher-milestone-nav {
+  position: relative;
   padding: 18px;
   text-align: left;
   border-radius: 20px;
-  border: 1px solid #dbe4f0;
-  background: #ffffff;
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+  border: 1px solid rgba(191, 219, 254, 0.46);
+  background:
+    radial-gradient(circle at top right, rgba(96, 165, 250, 0.12), transparent 32%),
+    linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  box-shadow: 0 16px 32px rgba(15, 23, 42, 0.07);
   cursor: pointer;
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
+.teacher-milestone-nav::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  border-radius: 20px 20px 0 0;
+  background: linear-gradient(90deg, #1d4ed8 0%, #38bdf8 60%, #22c55e 100%);
+  opacity: 0;
+}
+
 .teacher-milestone-nav:hover,
 .teacher-milestone-nav.active {
-  transform: translateY(-2px);
+  transform: translateY(-4px);
   border-color: rgba(37, 99, 235, 0.4);
-  box-shadow: 0 18px 36px rgba(37, 99, 235, 0.14);
+  box-shadow: 0 24px 40px rgba(37, 99, 235, 0.14);
+}
+
+.teacher-milestone-nav:hover::before,
+.teacher-milestone-nav.active::before {
+  opacity: 1;
 }
 
 .teacher-milestone-nav.completed {
@@ -162,11 +229,22 @@
 }
 
 .teacher-milestone-workspace {
+  position: relative;
   padding: 28px;
   border-radius: 28px;
-  background: #ffffff;
-  border: 1px solid #dde7f1;
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
+  background:
+    radial-gradient(circle at top right, rgba(96, 165, 250, 0.12), transparent 34%),
+    linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  border: 1px solid rgba(191, 219, 254, 0.5);
+  box-shadow: 0 24px 52px rgba(15, 23, 42, 0.08);
+}
+
+.teacher-milestone-workspace::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  background: linear-gradient(90deg, #2563eb 0%, #60a5fa 50%, #f59e0b 100%);
 }
 
 .teacher-milestone-workspace-head {
@@ -240,10 +318,13 @@
 }
 
 .teacher-activity-card {
-  padding: 20px;
-  border-radius: 22px;
-  border: 1px solid #e2e8f0;
-  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  padding: 22px;
+  border-radius: 24px;
+  border: 1px solid rgba(191, 219, 254, 0.42);
+  background:
+    radial-gradient(circle at top right, rgba(96, 165, 250, 0.1), transparent 30%),
+    linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.05);
 }
 
 .teacher-activity-head {
@@ -271,6 +352,151 @@
   color: #76879b;
 }
 
+.teacher-wwcc-form-card {
+  display: grid;
+  gap: 18px;
+  margin-bottom: 10px;
+  padding: 20px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(191, 219, 254, 0.5);
+}
+
+.teacher-wwcc-copy-block {
+  display: grid;
+  gap: 12px;
+}
+
+.teacher-wwcc-copy-block h3 {
+  margin: 0;
+  font-size: 1.35rem;
+  color: #10243f;
+}
+
+.teacher-wwcc-copy-block p {
+  margin: 0;
+  color: #526277;
+  line-height: 1.65;
+}
+
+.teacher-wwcc-link {
+  width: fit-content;
+}
+
+.teacher-wwcc-spacer {
+  display: none;
+}
+
+.teacher-wwcc-upload-group {
+  display: grid;
+  gap: 10px;
+}
+
+.teacher-wwcc-label {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #10243f;
+}
+
+.teacher-wwcc-upload-box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 18px;
+  border-radius: 16px;
+  border: 1px dashed #60a5fa;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 700;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.teacher-wwcc-upload-box input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.teacher-wwcc-expiry-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.teacher-wwcc-expiry-copy {
+  color: #10243f;
+  font-weight: 700;
+}
+
+.teacher-wwcc-select {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid #dbe4f0;
+  background: #ffffff;
+  color: #10243f;
+  font: inherit;
+}
+
+.teacher-tfn-input {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid #dbe4f0;
+  background: #ffffff;
+  color: #10243f;
+  font: inherit;
+}
+
+.teacher-tfn-input:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+}
+
+.teacher-wwcc-select:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+}
+
+.teacher-wwcc-note {
+  color: #5f7186;
+  line-height: 1.6;
+}
+
+.teacher-wwcc-complete-card,
+.teacher-policy-complete-card {
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+  color: #14532d;
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+
+.teacher-wwcc-complete-card strong,
+.teacher-policy-complete-card strong {
+  display: block;
+  font-size: 0.94rem;
+  margin-bottom: 4px;
+}
+
+.teacher-wwcc-complete-card p,
+.teacher-policy-complete-card p {
+  margin: 0;
+  color: #166534;
+  font-size: 0.86rem;
+}
+
 .teacher-activity-type {
   background: #ede9fe;
   color: #6d28d9;
@@ -292,6 +518,76 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 14px;
+}
+
+.teacher-scroll-content {
+  width: 100%;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 14px 16px;
+  border: 1px solid #dbe4f0;
+  border-radius: 14px;
+  background: #f8fafc;
+}
+
+.teacher-policy-reader {
+  width: 100%;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid #dbe4f0;
+  background: #f8fbff;
+}
+
+.teacher-policy-reader-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  color: #1e3a8a;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.teacher-policy-progress {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: #dbeafe;
+  overflow: hidden;
+}
+
+.teacher-policy-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #1d4ed8 0%, #0ea5e9 60%, #22c55e 100%);
+}
+
+.teacher-scroll-content.policy {
+  max-height: 360px;
+  background: #ffffff;
+  border-color: #bfdbfe;
+}
+
+.teacher-scroll-content pre {
+  margin: 0;
+  white-space: pre-wrap;
+  font: inherit;
+  color: #334155;
+  line-height: 1.55;
+}
+
+.teacher-scroll-hint {
+  margin-top: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #9a3412;
+}
+
+.teacher-scroll-hint.ready {
+  color: #166534;
 }
 
 .teacher-resource-link,
@@ -402,6 +698,10 @@
   .teacher-milestones-hero {
     grid-template-columns: 1fr;
   }
+
+  .teacher-milestones-hero-actions {
+    justify-content: flex-start;
+  }
 }
 
 @media (max-width: 768px) {
@@ -418,5 +718,13 @@
   .teacher-activity-head,
   .teacher-milestone-workspace-head {
     flex-direction: column;
+  }
+
+  .teacher-wwcc-expiry-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .teacher-scroll-content.policy {
+    max-height: 280px;
   }
 }

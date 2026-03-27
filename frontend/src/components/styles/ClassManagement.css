@@ -31,12 +31,13 @@
 /* Course Management Container */
 .class-management {
   padding: 24px;
-  max-width: 1400px;
+  max-width: 1360px;
   margin: 0 auto;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
   font-family: 'Inter', 'Roboto', sans-serif;
+  background: linear-gradient(180deg, #f8fafc 0%, #f3f6fb 100%);
 }
 
 /* Filter Controls */
@@ -47,7 +48,8 @@
   background-color: var(--surface);
   padding: 16px;
   border-radius: var(--border-radius-large);
-  box-shadow: var(--shadow-1);
+  box-shadow: none;
+  border: 1px solid var(--divider-color);
 }
 
 .search-box {
@@ -109,9 +111,9 @@
 .table-container {
   background-color: var(--surface);
   border-radius: var(--border-radius-large);
-  box-shadow: var(--shadow-2);
+  box-shadow: none;
   overflow: hidden;
-  /* margin-bottom: 2px; */
+  border: 1px solid var(--divider-color);
 }
 
 /* Modern Table */
@@ -128,7 +130,7 @@
 }
 
 .modern-table th {
-  background-color: rgba(63, 81, 181, 0.08);
+  background-color: #f8fafc;
   font-weight: 500;
   color: var(--text-primary);
   font-size: 14px;
@@ -144,7 +146,7 @@
 }
 
 .modern-table tr:hover {
-  background-color: rgba(63, 81, 181, 0.04);
+  background-color: #f8fafc;
 }
 
 /* Schedule Display in Table */
@@ -196,12 +198,12 @@
   cursor: pointer;
   font-size: 14px;
   transition: all 0.3s;
-  box-shadow: var(--shadow-1);
+  box-shadow: none;
 }
 
 .pagination-btn:hover:not(:disabled) {
-  background-color: rgba(63, 81, 181, 0.08);
-  box-shadow: var(--shadow-2);
+  background-color: #f8fafc;
+  box-shadow: none;
 }
 
 .pagination-btn:disabled {

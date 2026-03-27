@@ -4,14 +4,24 @@ const {
   shapeMilestoneRecord,
   validateMilestoneSubmission
 } = require('../utils/milestoneContent');
+const { syncFixedTeacherMilestones } = require('../utils/defaultTeacherMilestones');
+const {
+  ensureTeacherMilestoneSubmissionsTable,
+  saveWwccSubmission,
+  saveAtarSubmission,
+  saveTfnSubmission
+} = require('../utils/teacherMilestoneSubmissions');
 
 const getTeacherProfile = async (req, res) => {
   try {
+    await syncFixedTeacherMilestones();
+    await ensureTeacherMilestoneSubmissionsTable();
+
     const userId = req.user.id;
     
     // Get teacher details with all fields
     const teacherQuery = `
-      SELECT t.*, u.first_name, u.last_name, u.email, u.status as user_status
+      SELECT t.*, u.first_name, u.last_name, u.email, u.status as user_status, u.profile_picture
       FROM public.teachers t
       JOIN public.users u ON t.user_id = u.id
       WHERE t.user_id = $1
@@ -121,11 +131,12 @@ const bookInterview = async (req, res) => {
     
     const teacher = teacherResult.rows[0];
     console.log('Found teacher:', teacher);
-    
-    // Check if teacher is approved for interview
+
+    // Only approved teachers can book an interview.
     if (teacher.application_status !== 'approved') {
-      console.error('Teacher application status is not approved:', teacher.application_status);
-      return res.status(403).json({ message: 'Your application is not yet approved for interview' });
+      return res.status(403).json({
+        message: 'Your application must be approved by admin before you can book an interview.'
+      });
     }
     
     // Check if teacher already has an interview scheduled
@@ -200,7 +211,7 @@ const bookInterview = async (req, res) => {
     }
     
     console.log('Interview booking result:', result.rows[0]);
-    
+
     res.status(201).json({
       message: 'Interview booked successfully',
       interview: {
@@ -217,8 +228,19 @@ const bookInterview = async (req, res) => {
 // In teacherController.js, update the completeMilestone function
 const completeMilestone = async (req, res) => {
   try {
+    await syncFixedTeacherMilestones();
+    await ensureTeacherMilestoneSubmissionsTable();
+
     const userId = req.user.id;
-    const { responses = {} } = req.body || {};
+    let { responses = {} } = req.body || {};
+
+    if (typeof responses === 'string') {
+      try {
+        responses = JSON.parse(responses);
+      } catch (_error) {
+        responses = {};
+      }
+    }
     
     // Try to get milestone ID from different sources
     let milestoneId = req.params.id;
@@ -273,12 +295,86 @@ const completeMilestone = async (req, res) => {
     }
     
     const milestone = shapeMilestoneRecord(milestoneResult.rows[0], { includeAnswers: true });
+    const wwccActivity = (milestone.activities || []).find((activity) => activity.type === 'wwcc');
+    const atarActivity = (milestone.activities || []).find((activity) => activity.type === 'atar_transcript');
+    const tfnActivity = (milestone.activities || []).find((activity) => activity.type === 'tfn');
+    const wwccFile = req.files?.wwccFile?.[0] || null;
+    const atarFile = req.files?.atarTranscriptFile?.[0] || null;
+
+    if (wwccActivity) {
+      responses[wwccActivity.id] = {
+        ...(responses[wwccActivity.id] || {}),
+        filePath: wwccFile ? `/uploads/teacher_wwcc/${wwccFile.filename}` : responses?.[wwccActivity.id]?.filePath,
+        fileName: wwccFile ? wwccFile.originalname : responses?.[wwccActivity.id]?.fileName,
+        fileMimeType: wwccFile ? wwccFile.mimetype : responses?.[wwccActivity.id]?.fileMimeType,
+        fileSize: wwccFile ? wwccFile.size : responses?.[wwccActivity.id]?.fileSize,
+        expiryMonth: String(responses?.[wwccActivity.id]?.expiryMonth || req.body?.expiryMonth || '').trim(),
+        expiryYear: String(responses?.[wwccActivity.id]?.expiryYear || req.body?.expiryYear || '').trim()
+      };
+    }
+
+    if (atarActivity) {
+      responses[atarActivity.id] = {
+        ...(responses[atarActivity.id] || {}),
+        filePath: atarFile ? `/uploads/teacher_atar_transcripts/${atarFile.filename}` : responses?.[atarActivity.id]?.filePath,
+        fileName: atarFile ? atarFile.originalname : responses?.[atarActivity.id]?.fileName,
+        fileMimeType: atarFile ? atarFile.mimetype : responses?.[atarActivity.id]?.fileMimeType,
+        fileSize: atarFile ? atarFile.size : responses?.[atarActivity.id]?.fileSize
+      };
+    }
+
+    if (tfnActivity) {
+      responses[tfnActivity.id] = {
+        ...(responses[tfnActivity.id] || {}),
+        tfnNumber: String(responses?.[tfnActivity.id]?.tfnNumber || req.body?.tfnNumber || '').trim()
+      };
+    }
+
     const submission = validateMilestoneSubmission(milestone, responses);
 
     if (!submission.passed) {
       return res.status(400).json({
         message: 'Please complete the required activities before submitting this milestone.',
         validation: submission
+      });
+    }
+
+    if (wwccActivity) {
+      const wwccResponse = responses[wwccActivity.id] || {};
+      await saveWwccSubmission({
+        teacherId,
+        milestoneId,
+        activityId: wwccActivity.id,
+        filePath: wwccResponse.filePath,
+        fileName: wwccResponse.fileName,
+        fileMimeType: wwccResponse.fileMimeType,
+        fileSize: wwccResponse.fileSize,
+        expiryMonth: Number.parseInt(wwccResponse.expiryMonth, 10),
+        expiryYear: Number.parseInt(wwccResponse.expiryYear, 10)
+      });
+    }
+
+    if (atarActivity) {
+      const atarResponse = responses[atarActivity.id] || {};
+      await saveAtarSubmission({
+        teacherId,
+        milestoneId,
+        activityId: atarActivity.id,
+        filePath: atarResponse.filePath,
+        fileName: atarResponse.fileName,
+        fileMimeType: atarResponse.fileMimeType,
+        fileSize: atarResponse.fileSize
+      });
+    }
+
+    if (tfnActivity) {
+      const tfnResponse = responses[tfnActivity.id] || {};
+      const sanitizedTfn = String(tfnResponse.tfnNumber || '').replace(/\s+/g, '').trim();
+      await saveTfnSubmission({
+        teacherId,
+        milestoneId,
+        activityId: tfnActivity.id,
+        tfnNumber: sanitizedTfn
       });
     }
 
@@ -298,8 +394,9 @@ const completeMilestone = async (req, res) => {
     // Get updated milestone count
     const countQuery = `
       SELECT COUNT(*) as completed_count
-      FROM public.teacher_milestone_progress
-      WHERE teacher_id = $1 AND is_completed = true
+      FROM public.teacher_milestone_progress tmp
+      JOIN public.milestones m ON m.id = tmp.milestone_id
+      WHERE tmp.teacher_id = $1 AND tmp.is_completed = true AND m.is_active = true
     `;
     
     const countResult = await db.query(countQuery, [teacherId]);
@@ -352,6 +449,9 @@ const completeMilestone = async (req, res) => {
 
 const getMilestones = async (req, res) => {
   try {
+    await syncFixedTeacherMilestones();
+    await ensureTeacherMilestoneSubmissionsTable();
+
     const userId = req.user.id;
     
     // Get teacher details
@@ -391,7 +491,32 @@ const getMilestones = async (req, res) => {
 const updateTeacherProfile = async (req, res) => {
   try {
     const userId = req.user.id;
-    const updateFields = req.body;
+    const allowedFields = [
+      'date_of_birth',
+      'gender',
+      'phone_number',
+      'qualification',
+      'atar_score',
+      'academic_awards',
+      'teaching_subjects',
+      'tutoring_experience',
+      'tutoring_details',
+      'currently_working',
+      'current_job',
+      'current_job_duration',
+      'current_job_hours',
+      'currently_studying',
+      'university_course',
+      'study_mode',
+      'study_year',
+      'description',
+      'how_hear_about_us',
+      'available_days',
+      'max_hours'
+    ];
+    const updateFields = Object.fromEntries(
+      Object.entries(req.body || {}).filter(([key]) => allowedFields.includes(key))
+    );
     
     // Get teacher ID
     const teacherQuery = 'SELECT id FROM public.teachers WHERE user_id = $1';
@@ -428,6 +553,38 @@ const updateTeacherProfile = async (req, res) => {
     });
   } catch (error) {
     console.error('Error updating teacher profile:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+const uploadTeacherProfilePicture = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: 'Profile picture is required.' });
+    }
+
+    const profilePicturePath = `/uploads/profile_pictures/${req.file.filename}`;
+
+    const userResult = await db.query(
+      `
+        UPDATE public.users
+        SET profile_picture = $1, updated_at = NOW()
+        WHERE id = $2
+        RETURNING id, first_name, last_name, email, role, sign_up_status, profile_picture
+      `,
+      [profilePicturePath, req.user.id]
+    );
+
+    if (userResult.rows.length === 0) {
+      return res.status(404).json({ message: 'User not found.' });
+    }
+
+    res.json({
+      message: 'Profile picture updated successfully',
+      user: userResult.rows[0]
+    });
+  } catch (error) {
+    console.error('Error uploading teacher profile picture:', error);
     res.status(500).json({ message: 'Server error' });
   }
 };
@@ -479,5 +636,6 @@ module.exports = {
   completeMilestone,
   getMilestones,
   updateTeacherProfile,
+  uploadTeacherProfilePicture,
   getTeacherCourses,
 };

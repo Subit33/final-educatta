@@ -62,7 +62,6 @@ const TeacherInterviewManagement = () => {
   const fetchTeacherDetails = async (teacherId) => {
     if (!teacherId) {
       console.error('No teacher ID provided');
-      alert('Invalid teacher ID');
       return;
     }
     
@@ -666,7 +665,12 @@ const TeacherInterviewManagement = () => {
 
   return (
     <div className="teacher-interview-management">
-      <h2>Teacher Interview Management</h2>
+      <div className="page-header">
+        <div>
+          <h2>Teacher Interview Management</h2>
+          <p className="page-subtitle">Review scheduled teacher interviews and make approval decisions.</p>
+        </div>
+      </div>
       
       <div className="interview-list-card">
         <h3>Scheduled Teacher Interviews</h3>
@@ -677,13 +681,11 @@ const TeacherInterviewManagement = () => {
             <table>
               <thead>
                 <tr>
-                  <th>Interview ID</th>
                   <th>Teacher Name</th>
                   <th>Email</th>
-                  <th>Acceptance Score</th>
+                  <th>Score</th>
                   <th>Recommendation</th>
-                  <th>Interview Date</th>
-                  <th>Interview Time</th>
+                  <th>Interview Date &amp; Time</th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>
@@ -695,7 +697,6 @@ const TeacherInterviewManagement = () => {
                   
                   return (
                     <tr key={interview.id}>
-                      <td>{interview.id}</td>
                       <td>{interview.first_name} {interview.last_name}</td>
                       <td>{interview.email}</td>
                       <td>
@@ -713,8 +714,11 @@ const TeacherInterviewManagement = () => {
                           {acceptanceScore.recommendation}
                         </span>
                       </td>
-                      <td>{interview.start_time ? new Date(interview.start_time).toLocaleDateString() : 'N/A'}</td>
-                      <td>{interview.start_time ? new Date(interview.start_time).toLocaleTimeString() : 'N/A'}</td>
+                      <td>
+                        {interview.start_time
+                          ? new Date(interview.start_time).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+                          : 'N/A'}
+                      </td>
                       <td>
                         <span className={`status-badge ${interview.status}`}>
                           {interview.status}
@@ -722,32 +726,36 @@ const TeacherInterviewManagement = () => {
                       </td>
                       <td>
                         <div className="action-buttons">
-                          <button 
+                          <button
+                            className="action-btn view"
                             onClick={() => {
-                              // Use the original teacher_id stored separately
                               if (interview.original_teacher_id) {
                                 fetchTeacherDetails(interview.original_teacher_id);
                               } else {
                                 alert('Invalid teacher ID');
                               }
                             }}
-                            className="view-btn"
                           >
-                            View Details
+                            <i className="fa-solid fa-eye" />
+                            <span>View</span>
                           </button>
-                          <button 
+                          <button
+                            className="action-btn approve"
                             onClick={() => handleApproveInterview(interview.interview_id)}
-                            className="approve-btn"
                             disabled={actionLoading[interview.interview_id] || interview.status !== 'scheduled'}
                           >
-                            {actionLoading[interview.interview_id] ? '...' : 'Approve'}
+                            {actionLoading[interview.interview_id]
+                              ? <i className="fa-solid fa-spinner fa-spin" />
+                              : <><i className="fa-solid fa-check" /><span>Approve</span></>}
                           </button>
-                          <button 
+                          <button
+                            className="action-btn reject"
                             onClick={() => handleRejectInterview(interview.interview_id)}
-                            className="reject-btn"
                             disabled={actionLoading[interview.interview_id] || interview.status !== 'scheduled'}
                           >
-                            {actionLoading[interview.interview_id] ? '...' : 'Reject'}
+                            {actionLoading[interview.interview_id]
+                              ? <i className="fa-solid fa-spinner fa-spin" />
+                              : <><i className="fa-solid fa-xmark" /><span>Reject</span></>}
                           </button>
                         </div>
                       </td>
@@ -778,7 +786,23 @@ const TeacherInterviewManagement = () => {
               )}
             </div>
             <div className="teacher-modal-footer">
-              <button className="btn btn-secondary" onClick={() => setShowDetailsModal(false)}>Close</button>
+              <button
+                style={{
+                  padding: '0.5rem 1.25rem',
+                  background: '#fff',
+                  border: '1px solid rgba(226,232,240,0.9)',
+                  borderRadius: '10px',
+                  fontWeight: 700,
+                  fontFamily: 'inherit',
+                  fontSize: '0.875rem',
+                  cursor: 'pointer',
+                  color: '#374151',
+                  boxShadow: '0 1px 3px rgba(0,0,0,0.07)'
+                }}
+                onClick={() => setShowDetailsModal(false)}
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>,
