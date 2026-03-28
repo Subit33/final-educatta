@@ -71,7 +71,43 @@ const StudentManagement = () => {
   };
 
   const handlePageChange = (newPage) => {
+    if (newPage < 1 || newPage > pagination.pages || newPage === pagination.page) return;
     setPagination(prev => ({ ...prev, page: newPage }));
+  };
+
+  const getVisiblePageItems = (total, current, siblingCount = 1) => {
+    const totalPageNumbers = siblingCount * 2 + 5;
+
+    if (total <= totalPageNumbers) {
+      return Array.from({ length: total }, (_, index) => index + 1);
+    }
+
+    const leftSibling = Math.max(current - siblingCount, 1);
+    const rightSibling = Math.min(current + siblingCount, total);
+
+    const shouldShowLeftEllipsis = leftSibling > 2;
+    const shouldShowRightEllipsis = rightSibling < total - 1;
+
+    const firstPage = 1;
+    const lastPage = total;
+
+    if (!shouldShowLeftEllipsis && shouldShowRightEllipsis) {
+      const leftRange = Array.from({ length: 3 + siblingCount * 2 }, (_, index) => index + 1);
+      return [...leftRange, 'ellipsis-right', lastPage];
+    }
+
+    if (shouldShowLeftEllipsis && !shouldShowRightEllipsis) {
+      const rightRangeStart = total - (3 + siblingCount * 2) + 1;
+      const rightRange = Array.from({ length: 3 + siblingCount * 2 }, (_, index) => rightRangeStart + index);
+      return [firstPage, 'ellipsis-left', ...rightRange];
+    }
+
+    const middleRange = Array.from(
+      { length: rightSibling - leftSibling + 1 },
+      (_, index) => leftSibling + index
+    );
+
+    return [firstPage, 'ellipsis-left', ...middleRange, 'ellipsis-right', lastPage];
   };
 
   const handleViewDetails = async (studentId) => {
@@ -602,26 +638,33 @@ const StudentManagement = () => {
       {/* Pagination */}
       {pagination.pages > 1 && (
         <div className="pagination">
-          <button 
-            onClick={() => handlePageChange(pagination.page - 1)} 
-            disabled={pagination.page === 1}
-            className="pagination-btn"
-          >
-            <i className="material-icons">chevron_left</i>
-          </button>
+          <div className="pagination-pages">
+            {getVisiblePageItems(pagination.pages, pagination.page).map((item, index) => {
+              if (typeof item !== 'number') {
+                return (
+                  <span key={`${item}-${index}`} className="pagination-ellipsis" aria-hidden="true">
+                    ...
+                  </span>
+                );
+              }
+
+              return (
+                <button
+                  key={item}
+                  onClick={() => handlePageChange(item)}
+                  className={`pagination-btn pagination-number ${item === pagination.page ? 'active' : ''}`}
+                  aria-current={item === pagination.page ? 'page' : undefined}
+                >
+                  {item}
+                </button>
+              );
+            })}
+          </div>
           
           <div className="pagination-info">
             <span>Page {pagination.page} of {pagination.pages}</span>
             <span>{pagination.total} total</span>
           </div>
-          
-          <button 
-            onClick={() => handlePageChange(pagination.page + 1)} 
-            disabled={pagination.page === pagination.pages}
-            className="pagination-btn"
-          >
-            <i className="material-icons">chevron_right</i>
-          </button>
         </div>
       )}
 

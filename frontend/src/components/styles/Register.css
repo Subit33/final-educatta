@@ -678,6 +678,14 @@ select.form-input {
   flex: 1;
 }
 
+.step-action-hint {
+  margin: 10px 4px 0;
+  color: #64748b;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  font-weight: 600;
+}
+
 .error-message {
   display: flex;
   align-items: center;

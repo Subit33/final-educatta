@@ -334,11 +334,13 @@ const Sidebar = () => {
           <EducattaLogo size={isCollapsed ? 'small' : 'medium'} />
           {!isCollapsed && <span className="logo-text">{siteName}</span>}
         </div>
-        <button className="toggle-btn" onClick={toggleSidebar} aria-label="Toggle Sidebar">
+        <div className="sidebar-header-actions">
+          <button className="toggle-btn" onClick={toggleSidebar} aria-label="Toggle Sidebar">
           <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
             <path fillRule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM3 10a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM3 15a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clipRule="evenodd" />
           </svg>
-        </button>
+          </button>
+        </div>
       </div>
 
       <nav className="sidebar-nav">

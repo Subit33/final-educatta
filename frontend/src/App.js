@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SiteSettingsProvider } from './context/SiteSettingsContext';
+import { AdminNotificationProvider } from './context/AdminNotificationContext';
 import Sidebar from './components/layout/Sidebar';
+import AdminNotificationWidget from './components/layout/AdminNotificationWidget';
 import LoadingSpinner from './components/common/LoadingSpinner';
-// import api from './services/api';
 
 // Auth Components
 import Login from './components/auth/Login';
@@ -146,7 +147,6 @@ const PublicRoute = ({ children }) => {
 
 const AuthenticatedLayout = ({ children }) => {
   const { user, teacherStatus: ctxTeacherStatus } = useAuth();
-  const location = useLocation();
   
   if (!user) {
     return <Navigate to="/login" replace />;
@@ -158,33 +158,12 @@ const AuthenticatedLayout = ({ children }) => {
   // Get student status from localStorage
   const studentStatus = localStorage.getItem('studentStatus') || 'pending';
   
-  // Check if the user is a teacher with pending status
-  const isPendingTeacher = user.role === 'teacher' && teacherStatus === 'pending';
-  
   // Check if the user is a student with pending or pending_approval status
   const isPendingStudent = user.role === 'student' && (studentStatus === 'pending' || studentStatus === 'pending_approval');
   const isInterviewScheduledStudent = user.role === 'student' && studentStatus === 'interview_scheduled';
   
-  // Check if the user is a teacher with approved status
-  const isApprovedTeacher = user.role === 'teacher' && teacherStatus === 'approved';
-  
-  // Check if the user is a teacher with scheduled status
-  const isScheduledTeacher = user.role === 'teacher' && teacherStatus === 'interview_scheduled';
-  
-  // Check if the user is a teacher with completed status
-  const isCompletedTeacher = user.role === 'teacher' && teacherStatus === 'interview_completed';
-  
   // Check if the user is a teacher with active status
   const isActiveTeacher = user.role === 'teacher' && teacherStatus === 'active';
-  
-  // Check if the current path is the teacher book interview page
-  const isTeacherBookInterviewPage = location.pathname === '/teacher/book-interview';
-  
-  // Check if the current path is the teacher milestones page
-  const isTeacherMilestonesPage = location.pathname === '/teacher/milestones';
-  
-  // Check if the current path is the teacher dashboard page
-  const isTeacherDashboardPage = location.pathname === '/teacher/dashboard';
   
   // Teachers: only show sidebar when fully active; hide for ALL other statuses
   if (user.role === 'teacher') {
@@ -199,6 +178,7 @@ const AuthenticatedLayout = ({ children }) => {
       <div className="auth-layout-shell">
         <Sidebar />
         <div className="auth-layout-main auth-layout-main--with-sidebar">
+          {user.role === 'admin' && <AdminNotificationWidget />}
           {children}
         </div>
       </div>
@@ -228,6 +208,7 @@ const AuthenticatedLayout = ({ children }) => {
     <div className="auth-layout-shell">
       <Sidebar />
       <div className="auth-layout-main auth-layout-main--with-sidebar">
+        {user.role === 'admin' && <AdminNotificationWidget />}
         {children}
       </div>
     </div>
@@ -582,16 +563,14 @@ const DashboardSwitch = () => {
 };
 
 // --- Root App Component with Navigation State Management ---
-
 function App() {
   const [navigationReady, setNavigationReady] = useState(false);
 
   useEffect(() => {
-    // Set navigation ready after a short delay
     const timer = setTimeout(() => {
       setNavigationReady(true);
     }, 100);
-    
+
     return () => clearTimeout(timer);
   }, []);
 
@@ -620,7 +599,9 @@ function App() {
             },
           }}
         />
-        {navigationReady ? <AppRoutes /> : <div className="app-loading">Loading application...</div>}
+        <AdminNotificationProvider>
+          {navigationReady ? <AppRoutes /> : <div className="app-loading">Loading application...</div>}
+        </AdminNotificationProvider>
       </AuthProvider>
     </SiteSettingsProvider>
   );

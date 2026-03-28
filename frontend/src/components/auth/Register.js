@@ -1,6 +1,7 @@
 // src/components/auth/Register.js (Replaced Multi-Selects with Text Inputs)
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import { useSiteSettings } from '../../context/SiteSettingsContext';
 import EducattaLogo from '../layout/EducattaLogo';
@@ -129,6 +130,10 @@ const Register = () => {
       setTeacherStep(0);
     }
   }, [formData.role]);
+
+  useEffect(() => {
+    setError('');
+  }, [teacherStep]);
 
   // Fetch high schools on component mount
   useEffect(() => {
@@ -280,18 +285,14 @@ const Register = () => {
     e.preventDefault();
 
     if (isTeacher) {
-      const stepError = validateTeacherStep();
-      if (stepError) {
-        setError(stepError);
-        return;
-      }
-
-      if (!isTeacherLastStep) {
-        setError('');
-        setTeacherStep((prev) => Math.min(prev + 1, TEACHER_STEPS.length - 1));
-        return;
-      }
+      return;
     }
+
+    await submitRegistration();
+  };
+
+  const submitRegistration = async () => {
+    setError('');
 
     if (formData.password !== formData.confirmPassword) {
       setError('Passwords do not match');
@@ -300,12 +301,41 @@ const Register = () => {
     setLoading(true);
     const result = await register(formData);
     if (result.success) {
-      logout();
+      logout({ silent: true });
+      toast.success(
+        isTeacher
+          ? 'Teacher account created successfully. You can now sign in.'
+          : 'Student account created successfully. You can now sign in.',
+        { duration: 3200 }
+      );
       navigate('/login');
     } else {
       setError(result.message);
     }
     setLoading(false);
+  };
+
+  const handleTeacherCreateAccount = async () => {
+    const stepError = validateTeacherStep(teacherStep);
+    if (stepError) {
+      setError(stepError);
+      return;
+    }
+
+    await submitRegistration();
+  };
+
+  const handleFormKeyDown = (e) => {
+    if (!isTeacher || e.key !== 'Enter') {
+      return;
+    }
+
+    const targetTag = String(e.target?.tagName || '').toUpperCase();
+    if (targetTag === 'TEXTAREA') {
+      return;
+    }
+
+    e.preventDefault();
   };
 
   const togglePasswordVisibility = () => {
@@ -319,14 +349,14 @@ const Register = () => {
   const isStudent = formData.role === 'student';
   const isTeacher = formData.role === 'teacher';
 
-  const validateTeacherStep = () => {
-    if (teacherStep === 0) {
+  const validateTeacherStep = (step = teacherStep) => {
+    if (step === 0) {
       if (!formData.phone_number.trim() || !formData.date_of_birth || !formData.gender) {
         return 'Please complete phone number, date of birth, and gender to continue.';
       }
     }
 
-    if (teacherStep === 1) {
+    if (step === 1) {
       if (formData.teaching_subjects.length === 0) {
         return 'Please add at least one teaching subject.';
       }
@@ -335,19 +365,19 @@ const Register = () => {
       }
     }
 
-    if (teacherStep === 2 && formData.currently_working) {
+    if (step === 2 && formData.currently_working) {
       if (!formData.current_job.trim() || !String(formData.current_job_hours).trim()) {
         return 'Please add your current job and weekly hours.';
       }
     }
 
-    if (teacherStep === 3 && formData.currently_studying) {
+    if (step === 3 && formData.currently_studying) {
       if (!formData.university_course.trim() || !formData.study_mode || !String(formData.study_year).trim()) {
         return 'Please complete your university course, study mode, and current year.';
       }
     }
 
-    if (teacherStep === 4) {
+    if (step === 4) {
       if (!formData.description.trim() || formData.available_days.length === 0 || !String(formData.max_hours).trim()) {
         return 'Please complete your profile description, available days, and max tutoring hours.';
       }
@@ -357,7 +387,7 @@ const Register = () => {
   };
 
   const handleTeacherNext = () => {
-    const stepError = validateTeacherStep();
+    const stepError = validateTeacherStep(teacherStep);
     if (stepError) {
       setError(stepError);
       return;
@@ -382,6 +412,7 @@ const Register = () => {
   };
 
   const isTeacherLastStep = teacherStep === TEACHER_STEPS.length - 1;
+  const isTeacherStepComplete = !validateTeacherStep(teacherStep);
 
   return (
     <div className="register-container">
@@ -435,7 +466,7 @@ const Register = () => {
             <p>Fill in your details to create your {siteName} account.</p>
           </div>
 
-          <form onSubmit={handleSubmit} className="register-form">
+          <form onSubmit={handleSubmit} onKeyDown={handleFormKeyDown} className="register-form">
           {error && (
             <div className="error-message">
               <i className="fas fa-exclamation-circle"></i>
@@ -1217,11 +1248,11 @@ const Register = () => {
                   </button>
                 )}
                 {!isTeacherLastStep ? (
-                  <button type="button" className="register-button" onClick={handleTeacherNext}>
-                    Next Step
+                  <button type="button" className="register-button" onClick={handleTeacherNext} disabled={!isTeacherStepComplete}>
+                    {teacherStep === TEACHER_STEPS.length - 2 ? 'Continue To Final Step' : 'Next Step'}
                   </button>
                 ) : (
-                  <button type="submit" className="register-button" disabled={loading}>
+                  <button type="button" className="register-button" onClick={handleTeacherCreateAccount} disabled={loading || !isTeacherStepComplete}>
                     {loading ? (
                       <>
                         <i className="fas fa-spinner fa-spin"></i>
@@ -1244,6 +1275,13 @@ const Register = () => {
                   'Create Student Account'
                 )}
               </button>
+            )}
+            {isTeacher && !isTeacherStepComplete && (
+              <p className="step-action-hint">
+                {isTeacherLastStep
+                  ? 'Complete your profile description, available days, and max tutoring hours to enable Create Teacher Account.'
+                  : 'Complete the current step to continue.'}
+              </p>
             )}
           </div>
           </form>

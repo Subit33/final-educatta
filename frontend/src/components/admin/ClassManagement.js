@@ -263,7 +263,43 @@ const ClassManagement = () => {
   };
 
   const handlePageChange = (page) => {
+    if (page < 1 || page > totalPages || page === currentPage) return;
     setCurrentPage(page);
+  };
+
+  const getVisiblePageItems = (total, current, siblingCount = 1) => {
+    const totalPageNumbers = siblingCount * 2 + 5;
+
+    if (total <= totalPageNumbers) {
+      return Array.from({ length: total }, (_, index) => index + 1);
+    }
+
+    const leftSibling = Math.max(current - siblingCount, 1);
+    const rightSibling = Math.min(current + siblingCount, total);
+
+    const shouldShowLeftEllipsis = leftSibling > 2;
+    const shouldShowRightEllipsis = rightSibling < total - 1;
+
+    const firstPage = 1;
+    const lastPage = total;
+
+    if (!shouldShowLeftEllipsis && shouldShowRightEllipsis) {
+      const leftRange = Array.from({ length: 3 + siblingCount * 2 }, (_, index) => index + 1);
+      return [...leftRange, 'ellipsis-right', lastPage];
+    }
+
+    if (shouldShowLeftEllipsis && !shouldShowRightEllipsis) {
+      const rightRangeStart = total - (3 + siblingCount * 2) + 1;
+      const rightRange = Array.from({ length: 3 + siblingCount * 2 }, (_, index) => rightRangeStart + index);
+      return [firstPage, 'ellipsis-left', ...rightRange];
+    }
+
+    const middleRange = Array.from(
+      { length: rightSibling - leftSibling + 1 },
+      (_, index) => leftSibling + index
+    );
+
+    return [firstPage, 'ellipsis-left', ...middleRange, 'ellipsis-right', lastPage];
   };
 
   const handleSearchChange = (e) => {
@@ -856,23 +892,32 @@ const ClassManagement = () => {
 
       {totalPages > 1 && (
         <div className="pagination">
-          <button
-            className="pagination-btn"
-            disabled={currentPage === 1}
-            onClick={() => handlePageChange(currentPage - 1)}
-          >
-            Previous
-          </button>
+          <div className="pagination-pages">
+            {getVisiblePageItems(totalPages, currentPage).map((item, index) => {
+              if (typeof item !== 'number') {
+                return (
+                  <span key={`${item}-${index}`} className="pagination-ellipsis" aria-hidden="true">
+                    ...
+                  </span>
+                );
+              }
+
+              return (
+                <button
+                  key={item}
+                  className={`pagination-btn pagination-number ${item === currentPage ? 'active' : ''}`}
+                  onClick={() => handlePageChange(item)}
+                  aria-current={item === currentPage ? 'page' : undefined}
+                >
+                  {item}
+                </button>
+              );
+            })}
+          </div>
+
           <span className="pagination-info">
             Page {currentPage} of {totalPages}
           </span>
-          <button
-            className="pagination-btn"
-            disabled={currentPage === totalPages}
-            onClick={() => handlePageChange(currentPage + 1)}
-          >
-            Next
-          </button>
         </div>
       )}
 

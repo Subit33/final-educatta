@@ -29,6 +29,36 @@ const getTransporter = () => {
   return transporter;
 };
 
+const sendEmail = async ({ to, subject, text, html }) => {
+  const client = getTransporter();
+
+  if (!client) {
+    return {
+      sent: false,
+      reason: 'Email service is not configured'
+    };
+  }
+
+  if (!to || !subject) {
+    return {
+      sent: false,
+      reason: 'Missing required email fields'
+    };
+  }
+
+  const from = process.env.SMTP_FROM || process.env.SMTP_USER;
+
+  await client.sendMail({
+    from,
+    to,
+    subject,
+    text,
+    html
+  });
+
+  return { sent: true };
+};
+
 const sendPasswordResetOtpEmail = async ({ to, otp }) => {
   const client = getTransporter();
 
@@ -212,9 +242,46 @@ const sendTeacherWelcomeOnboardingEmail = async ({ to, firstName }) => {
   return { sent: true };
 };
 
+const sendTeacherApplicationApprovedEmail = async ({ to, firstName }) => {
+  const safeFirstName = firstName || 'there';
+
+  return sendEmail({
+    to,
+    subject: 'Educatta Application Update: Approved',
+    text: `Hi ${safeFirstName},\n\nGreat news - your tutor application has been approved.\n\nYou can now log in and continue with your onboarding steps from your tutor dashboard.\n\nIf you have any issues, please reply to this email.\n\nRegards,\nEducatta Team`,
+    html: `
+      <p>Hi ${safeFirstName},</p>
+      <p><strong>Great news:</strong> your tutor application has been approved.</p>
+      <p>You can now log in and continue with your onboarding steps from your tutor dashboard.</p>
+      <p>If you have any issues, please reply to this email.</p>
+      <p>Regards,<br/><strong>Educatta Team</strong></p>
+    `
+  });
+};
+
+const sendTeacherApplicationRejectedEmail = async ({ to, firstName }) => {
+  const safeFirstName = firstName || 'there';
+
+  return sendEmail({
+    to,
+    subject: 'Educatta Application Update',
+    text: `Hi ${safeFirstName},\n\nThank you for your interest in tutoring with Educatta.\n\nAfter review, we are unable to progress your application at this stage.\n\nWe appreciate your time and effort, and we wish you all the best.\n\nRegards,\nEducatta Team`,
+    html: `
+      <p>Hi ${safeFirstName},</p>
+      <p>Thank you for your interest in tutoring with Educatta.</p>
+      <p>After review, we are unable to progress your application at this stage.</p>
+      <p>We appreciate your time and effort, and we wish you all the best.</p>
+      <p>Regards,<br/><strong>Educatta Team</strong></p>
+    `
+  });
+};
+
 module.exports = {
+  sendEmail,
   sendPasswordResetOtpEmail,
   sendTeacherInterviewInviteEmail,
   sendTeacherWelcomeOnboardingEmail,
+  sendTeacherApplicationApprovedEmail,
+  sendTeacherApplicationRejectedEmail,
   isMailConfigured
 };

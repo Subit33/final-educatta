@@ -88,14 +88,18 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const logout = () => {
+  const logout = (options = {}) => {
+    const { silent = false } = options;
+
     localStorage.removeItem('token');
     localStorage.removeItem('studentStatus');
     localStorage.removeItem('profileCompleted');
     localStorage.removeItem('teacherStatus');
     setTeacherStatus(null);
     setUser(null);
-    toast('Logged out. See you soon!', { icon: '👋', duration: 2500 });
+    if (!silent) {
+      toast('Logged out. See you soon!', { icon: '👋', duration: 2500 });
+    }
     
     // Trigger storage event for other tabs
     window.dispatchEvent(new Event('storage'));

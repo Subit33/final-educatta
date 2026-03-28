@@ -1,5 +1,9 @@
 const Stripe = require('stripe');
 const db = require('../config/db');
+const {
+  createInAppNotification,
+  sendUserEmailNotification
+} = require('../services/notificationService');
 
 const getStripeClient = () => {
   const key = process.env.STRIPE_SECRET_KEY;
@@ -13,6 +17,8 @@ const getStripeClient = () => {
 };
 
 const finalizePaymentBySessionId = async (sessionId, paymentIntentId, expectedStudentId = null) => {
+  let paymentContext = null;
+
   await db.query('BEGIN');
 
   try {
@@ -35,6 +41,7 @@ const finalizePaymentBySessionId = async (sessionId, paymentIntentId, expectedSt
     }
 
     const payment = paymentResult.rows[0];
+    paymentContext = payment;
 
     if (payment.status === 'paid') {
       await db.query('ROLLBACK');
@@ -82,6 +89,40 @@ const finalizePaymentBySessionId = async (sessionId, paymentIntentId, expectedSt
     );
 
     await db.query('COMMIT');
+
+    if (paymentContext?.user_id) {
+      try {
+        const userResult = await db.query(
+          'SELECT id, email, first_name FROM public.users WHERE id = $1 LIMIT 1',
+          [paymentContext.user_id]
+        );
+
+        const user = userResult.rows[0];
+        if (user) {
+          const title = 'Payment successful';
+          const message = 'Your enrollment payment was received successfully. Your account now has paid access.';
+
+          await createInAppNotification({
+            userId: user.id,
+            title,
+            message,
+            type: 'success'
+          });
+
+          await sendUserEmailNotification({
+            userId: user.id,
+            to: user.email,
+            systemSettingKey: 'payment_notifications',
+            userPreferenceKey: 'email_notifications',
+            subject: 'Educatta: Payment Confirmation',
+            text: `Hi ${user.first_name || 'there'},\n\n${message}\n\nRegards,\nEducatta Team`,
+            html: `<p>Hi ${user.first_name || 'there'},</p><p>${message}</p><p>Regards,<br/><strong>Educatta Team</strong></p>`
+          });
+        }
+      } catch (notificationError) {
+        console.warn('Payment notification issue:', notificationError.message);
+      }
+    }
   } catch (error) {
     await db.query('ROLLBACK');
     throw error;

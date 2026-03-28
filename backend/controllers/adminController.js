@@ -1,6 +1,10 @@
 const db = require('../config/db');
 const { sendTeacherWelcomeOnboardingEmail } = require('../services/email');
 const {
+  createInAppNotification,
+  sendUserEmailNotification
+} = require('../services/notificationService');
+const {
   serializeMilestonePayload,
   shapeMilestoneRecord
 } = require('../utils/milestoneContent');
@@ -108,6 +112,34 @@ const approveStudentInterview = async (req, res) => {
       }
       
       await db.query('COMMIT');
+
+      const interviewApprovedTitle = 'Interview approved';
+      const interviewApprovedMessage = isSecondInterview
+        ? 'Your second interview was approved. You can now complete your course payment to unlock full access.'
+        : 'Your first interview was approved. Your 7-day trial has now started.';
+
+      try {
+        await createInAppNotification({
+          userId: interview.user_id,
+          title: interviewApprovedTitle,
+          message: interviewApprovedMessage,
+          type: 'success'
+        });
+
+        await sendUserEmailNotification({
+          userId: interview.user_id,
+          to: interview.email,
+          systemSettingKey: 'interview_reminders',
+          userPreferenceKey: 'email_notifications',
+          subject: isSecondInterview
+            ? 'Educatta: Second Interview Approved'
+            : 'Educatta: First Interview Approved',
+          text: `Hi ${interview.first_name || 'there'},\n\n${interviewApprovedMessage}\n\nRegards,\nEducatta Team`,
+          html: `<p>Hi ${interview.first_name || 'there'},</p><p>${interviewApprovedMessage}</p><p>Regards,<br/><strong>Educatta Team</strong></p>`
+        });
+      } catch (notificationError) {
+        console.warn('Student interview approval notification issue:', notificationError.message);
+      }
       
       res.json({
         message: `Student ${isSecondInterview ? 'second ' : 'first '}interview approved successfully`,
@@ -182,10 +214,27 @@ const approveTeacherApplication = async (req, res) => {
     
     const teacherResult = await db.query(teacherQuery, [teacherId]);
     const teacher = teacherResult.rows[0];
-    
-    // TODO: Send approval email (implementation depends on your email service)
-    // await EmailService.sendTeacherApprovalEmail(teacher.email, teacher.first_name);
-    console.log(`Approval email would be sent to: ${teacher.email}`);
+
+    try {
+      await createInAppNotification({
+        userId: teacher.user_id,
+        title: 'Application approved',
+        message: 'Your tutor application was approved. Please proceed with your onboarding steps.',
+        type: 'success'
+      });
+
+      await sendUserEmailNotification({
+        userId: teacher.user_id,
+        to: teacher.email,
+        systemSettingKey: 'email_notifications',
+        userPreferenceKey: 'email_notifications',
+        subject: 'Educatta Application Update: Approved',
+        text: `Hi ${teacher.first_name || 'there'},\n\nYour tutor application was approved.\n\nRegards,\nEducatta Team`,
+        html: `<p>Hi ${teacher.first_name || 'there'},</p><p>Your tutor application was approved.</p><p>Regards,<br/><strong>Educatta Team</strong></p>`
+      });
+    } catch (notificationError) {
+      console.warn(`Teacher approval notification issue for ${teacher.email}:`, notificationError.message);
+    }
     
     res.json({
       message: 'Teacher application approved successfully',
@@ -236,10 +285,27 @@ const rejectTeacherApplication = async (req, res) => {
     
     const teacherResult = await db.query(teacherQuery, [teacherId]);
     const teacher = teacherResult.rows[0];
-    
-    // TODO: Send rejection email (implementation depends on your email service)
-    // await EmailService.sendTeacherRejectionEmail(teacher.email, teacher.first_name);
-    console.log(`Rejection email would be sent to: ${teacher.email}`);
+
+    try {
+      await createInAppNotification({
+        userId: teacher.user_id,
+        title: 'Application update',
+        message: 'Your tutor application was not approved at this stage.',
+        type: 'warning'
+      });
+
+      await sendUserEmailNotification({
+        userId: teacher.user_id,
+        to: teacher.email,
+        systemSettingKey: 'email_notifications',
+        userPreferenceKey: 'email_notifications',
+        subject: 'Educatta Application Update',
+        text: `Hi ${teacher.first_name || 'there'},\n\nYour tutor application was not approved at this stage.\n\nRegards,\nEducatta Team`,
+        html: `<p>Hi ${teacher.first_name || 'there'},</p><p>Your tutor application was not approved at this stage.</p><p>Regards,<br/><strong>Educatta Team</strong></p>`
+      });
+    } catch (notificationError) {
+      console.warn(`Teacher rejection notification issue for ${teacher.email}:`, notificationError.message);
+    }
     
     res.json({
       message: 'Teacher application rejected',
@@ -513,6 +579,27 @@ const rejectInterview = async (req, res) => {
     `;
     
     const result = await db.query(updateQuery, [interviewId]);
+
+    let userContact = null;
+    if (userType === 'student') {
+      const studentContactQuery = `
+        SELECT u.id AS user_id, u.email, u.first_name
+        FROM public.students s
+        JOIN public.users u ON u.id = s.user_id
+        WHERE s.id = $1
+      `;
+      const studentContactResult = await db.query(studentContactQuery, [result.rows[0].student_id]);
+      userContact = studentContactResult.rows[0] || null;
+    } else {
+      const teacherContactQuery = `
+        SELECT u.id AS user_id, u.email, u.first_name
+        FROM public.teachers t
+        JOIN public.users u ON u.id = t.user_id
+        WHERE t.id = $1
+      `;
+      const teacherContactResult = await db.query(teacherContactQuery, [result.rows[0].teacher_id]);
+      userContact = teacherContactResult.rows[0] || null;
+    }
     
     // If it's a teacher interview, also update teacher status
     if (userType === 'teacher') {
@@ -520,6 +607,32 @@ const rejectInterview = async (req, res) => {
         'UPDATE public.teachers SET application_status = $1 WHERE id = $2',
         ['rejected', result.rows[0].teacher_id]
       );
+    }
+
+    if (userContact?.user_id) {
+      try {
+        const title = 'Interview update';
+        const message = 'Your interview was not approved. Please check your dashboard for next steps.';
+
+        await createInAppNotification({
+          userId: userContact.user_id,
+          title,
+          message,
+          type: 'warning'
+        });
+
+        await sendUserEmailNotification({
+          userId: userContact.user_id,
+          to: userContact.email,
+          systemSettingKey: 'interview_reminders',
+          userPreferenceKey: 'email_notifications',
+          subject: `Educatta ${userType === 'student' ? 'Student' : 'Teacher'} Interview Update`,
+          text: `Hi ${userContact.first_name || 'there'},\n\n${message}\n\nRegards,\nEducatta Team`,
+          html: `<p>Hi ${userContact.first_name || 'there'},</p><p>${message}</p><p>Regards,<br/><strong>Educatta Team</strong></p>`
+        });
+      } catch (notificationError) {
+        console.warn(`Interview rejection notification issue (${userType}):`, notificationError.message);
+      }
     }
     
     res.json({
@@ -1118,6 +1231,41 @@ const approveStudentFinal = async (req, res) => {
       'UPDATE public.students SET is_paid = true WHERE id = $1',
       [studentId]
     );
+
+    const userQuery = `
+      SELECT id, email, first_name
+      FROM public.users
+      WHERE id = $1
+      LIMIT 1
+    `;
+    const userResult = await db.query(userQuery, [userId]);
+    const user = userResult.rows[0];
+
+    if (user?.id) {
+      try {
+        const title = 'Account approved';
+        const message = 'Your student profile has been approved and your account is now active.';
+
+        await createInAppNotification({
+          userId: user.id,
+          title,
+          message,
+          type: 'success'
+        });
+
+        await sendUserEmailNotification({
+          userId: user.id,
+          to: user.email,
+          systemSettingKey: 'enrollment_alerts',
+          userPreferenceKey: 'email_notifications',
+          subject: 'Educatta: Account Approved',
+          text: `Hi ${user.first_name || 'there'},\n\n${message}\n\nRegards,\nEducatta Team`,
+          html: `<p>Hi ${user.first_name || 'there'},</p><p>${message}</p><p>Regards,<br/><strong>Educatta Team</strong></p>`
+        });
+      } catch (notificationError) {
+        console.warn(`Student final approval notification issue for user ${user.id}:`, notificationError.message);
+      }
+    }
     
     res.json({
       message: 'Student approved successfully'

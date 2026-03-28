@@ -349,6 +349,14 @@
   line-height: 1.55;
 }
 
+/* ── Sidebar header actions (bell + toggle grouped) ── */
+.sidebar-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .sidebar-logout-actions {
   display: flex;
   justify-content: center;

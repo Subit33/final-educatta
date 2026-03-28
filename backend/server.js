@@ -38,8 +38,16 @@ const parseOrigins = (...values) => values
   .map(normalizeOrigin)
   .filter(Boolean);
 
+// const allowedOrigins = parseOrigins(
+//   'http://localhost:3000',
+//   process.env.FRONTEND_URL,
+//   process.env.CORS_ALLOWED_ORIGINS
+// );
+
 const allowedOrigins = parseOrigins(
   'http://localhost:3000',
+  'https://educatta-frontend2.vercel.app',
+  'https://educatta-frontend2-*.vercel.app',
   process.env.FRONTEND_URL,
   process.env.CORS_ALLOWED_ORIGINS
 );

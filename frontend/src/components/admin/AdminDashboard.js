@@ -33,21 +33,29 @@ const AdminDashboard = () => {
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    let isMounted = true;
+
     const fetchStats = async () => {
       try {
         setLoading(true);
         const response = await api.get('/admin/dashboard/stats');
-        setStats(response.data);
+        if (!isMounted) return;
+        setStats(response.data || {});
         setError(null);
       } catch (err) {
+        if (!isMounted) return;
         console.error('Error fetching dashboard stats:', err);
         setError('Failed to load dashboard data. Please try again.');
       } finally {
-        setLoading(false);
+        if (isMounted) setLoading(false);
       }
     };
 
     fetchStats();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const safeNumber = (value) => Number(value || 0);
