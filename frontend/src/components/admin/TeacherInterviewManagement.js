@@ -95,9 +95,23 @@ const TeacherInterviewManagement = () => {
   };
 
   const handleRejectInterview = async (interviewId) => {
+    const reasonInput = window.prompt('Enter the cancellation reason to send to the teacher:');
+    if (reasonInput === null) {
+      return;
+    }
+
+    const cancellationReason = reasonInput.trim();
+    if (!cancellationReason) {
+      alert('A cancellation reason is required.');
+      return;
+    }
+
     try {
       setActionLoading(prev => ({ ...prev, [interviewId]: true }));
-      const response = await api.put(`/admin/interviews/${interviewId}/reject`, { userType: 'teacher' });
+      const response = await api.put(`/admin/interviews/${interviewId}/reject`, {
+        userType: 'teacher',
+        cancellationReason
+      });
       console.log('Interview rejected:', response.data);
       
       // Refresh list
@@ -755,7 +769,7 @@ const TeacherInterviewManagement = () => {
                           >
                             {actionLoading[interview.interview_id]
                               ? <i className="fa-solid fa-spinner fa-spin" />
-                              : <><i className="fa-solid fa-xmark" /><span>Reject</span></>}
+                                : <><i className="fa-solid fa-xmark" /><span>Cancel</span></>}
                           </button>
                         </div>
                       </td>

@@ -3,6 +3,8 @@ const router = express.Router();
 const authenticate = require('../middleware/auth');
 const checkRole = require('../middleware/roleCheck');
 const authorize = require('../middleware/authorize');
+const fs = require('fs');
+const path = require('path');
 
 const multer = require('multer');
 const upload = multer({ 
@@ -20,6 +22,50 @@ const upload = multer({
   }
 });
 
+const settingsUploadDir = path.join(__dirname, '..', 'uploads', 'settings', 'wwcc');
+fs.mkdirSync(settingsUploadDir, { recursive: true });
+
+const wwccDocumentStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    cb(null, settingsUploadDir);
+  },
+  filename: (_req, file, cb) => {
+    const extension = path.extname(file.originalname || '').toLowerCase() || '.pdf';
+    cb(null, `wwcc-document-${Date.now()}${extension}`);
+  }
+});
+
+const wwccDocumentUpload = multer({
+  storage: wwccDocumentStorage,
+  limits: {
+    fileSize: 10 * 1024 * 1024
+  },
+  fileFilter: (_req, file, cb) => {
+    if (file.mimetype === 'application/pdf') {
+      cb(null, true);
+      return;
+    }
+
+    cb(new Error('Only PDF files are allowed for the WWCC document.'), false);
+  }
+});
+
+const handleWwccDocumentUpload = (req, res, next) => {
+  wwccDocumentUpload.single('wwccDocument')(req, res, (error) => {
+    if (!error) {
+      next();
+      return;
+    }
+
+    if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+      res.status(400).json({ message: 'WWCC document must be 10MB or smaller.' });
+      return;
+    }
+
+    res.status(400).json({ message: error.message || 'Unable to upload WWCC document.' });
+  });
+};
+
 // Import all controller functions
 const {
   // Student Interview Management
@@ -32,6 +78,7 @@ const {
   rejectTeacherApplication,
   getAllTeachers,
   getTeacherById,
+  requestTeacherMilestoneRedo,
   updateTeacherDetails,
   
   // Teacher Interview Management
@@ -55,6 +102,11 @@ const {
   updateStudentStatus,
   deleteStudent,
   approveStudentFinal,
+  
+  // Notification Management
+  getAdminNotifications,
+  markNotificationAsRead,
+  deleteNotification,
 } = require('../controllers/adminController');
 
 const {
@@ -81,6 +133,8 @@ const {
 const {
   getSettings,
   updateSettings,
+  uploadWwccDocument,
+  removeWwccDocument,
   getUserPreferences,
   updateUserPreferences
 } = require('../controllers/settingsController');
@@ -127,6 +181,7 @@ router.get('/teachers/all', authenticate, checkRole('admin'), getAllTeachers);
 router.get('/teachers/:id', authenticate, checkRole('admin'), getTeacherById); 
 router.put('/teachers/:id/approve', authenticate, checkRole('admin'), approveTeacherApplication);
 router.put('/teachers/:id/reject', authenticate, checkRole('admin'), rejectTeacherApplication);
+router.put('/teachers/:id/milestones/:milestoneId/reopen', authenticate, checkRole('admin'), requestTeacherMilestoneRedo);
 router.put('/teachers/:id/details', authenticate, checkRole('admin'), updateTeacherDetails);
 
 // --- Teacher Interview Routes ---
@@ -135,6 +190,8 @@ router.put('/interviews/teachers/:id/approve', authenticate, checkRole('admin'),
 
 // --- Milestone Management Routes ---
 router.get('/milestones', authenticate, checkRole('admin'), getMilestones);
+router.post('/milestones/wwcc-document', authenticate, checkRole('admin'), handleWwccDocumentUpload, uploadWwccDocument);
+router.delete('/milestones/wwcc-document', authenticate, checkRole('admin'), removeWwccDocument);
 
 // --- Student Management Routes ---
 router.get('/students', authenticate, checkRole('admin'), getAllStudents);
@@ -222,5 +279,10 @@ router.get('/debug/interviews', authenticate, checkRole('admin'), async (req, re
 router.get('/test', (req, res) => {
   res.json({ message: 'Admin routes working' });
 });
+
+// Notification Management Routes
+router.get('/notifications', authenticate, checkRole('admin'), getAdminNotifications);
+router.put('/notifications/:notificationId/read', authenticate, checkRole('admin'), markNotificationAsRead);
+router.delete('/notifications/:notificationId', authenticate, checkRole('admin'), deleteNotification);
 
 module.exports = router;

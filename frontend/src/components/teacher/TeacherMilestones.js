@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { jsPDF } from 'jspdf';
 import { useAuth } from '../../context/AuthContext';
+import { useSiteSettings } from '../../context/SiteSettingsContext';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
 import '../styles/TeacherMilestones.css';
@@ -10,32 +12,74 @@ const buildInitialResponses = (milestones = []) => {
 
   milestones.forEach((milestone) => {
     nextResponses[milestone.id] = {};
+    const savedResponses = milestone.savedResponses || {};
     (milestone.activities || []).forEach((activity) => {
       if (activity.type === 'wwcc' || activity.type === 'atar_transcript') {
         nextResponses[milestone.id][activity.id] = {
           file: null,
-          fileName: '',
-          expiryMonth: '',
-          expiryYear: ''
+          fileName: savedResponses?.[activity.id]?.fileName || '',
+          filePath: savedResponses?.[activity.id]?.filePath || '',
+          fileMimeType: savedResponses?.[activity.id]?.fileMimeType || '',
+          fileSize: savedResponses?.[activity.id]?.fileSize || '',
+          expiryMonth: savedResponses?.[activity.id]?.expiryMonth || '',
+          expiryYear: savedResponses?.[activity.id]?.expiryYear || ''
         };
         return;
       }
 
       if (activity.type === 'tfn') {
         nextResponses[milestone.id][activity.id] = {
-          tfnNumber: ''
+          tfnNumber: savedResponses?.[activity.id]?.tfnNumber || ''
+        };
+        return;
+      }
+
+      if (activity.type === 'employment_contract') {
+        nextResponses[milestone.id][activity.id] = {
+          acknowledged: Boolean(savedResponses?.[activity.id]?.acknowledged),
+          scrolledToEnd: Boolean(savedResponses?.[activity.id]?.scrolledToEnd),
+          signerName: savedResponses?.[activity.id]?.signerName || '',
+          signatureMode: savedResponses?.[activity.id]?.signatureMode === 'typed' ? 'typed' : 'draw',
+          typedSignature: savedResponses?.[activity.id]?.typedSignature || '',
+          drawnSignatureDataUrl: savedResponses?.[activity.id]?.drawnSignatureDataUrl || '',
+          signedAt: savedResponses?.[activity.id]?.signedAt || ''
         };
         return;
       }
 
       nextResponses[milestone.id][activity.id] = activity.requiresScrollToEnd
-        ? { acknowledged: false, scrolledToEnd: false }
-        : false;
+        ? {
+            acknowledged: Boolean(savedResponses?.[activity.id]?.acknowledged),
+            scrolledToEnd: Boolean(savedResponses?.[activity.id]?.scrolledToEnd)
+          }
+        : (savedResponses?.[activity.id] ?? false);
     });
   });
 
   return nextResponses;
 };
+
+const resolveUploadUrl = (filePath) => {
+  if (!filePath) return '';
+  if (filePath.startsWith('http://') || filePath.startsWith('https://')) return filePath;
+
+  const normalizedPath = filePath.startsWith('/') ? filePath : `/${filePath}`;
+  const baseUrl = String(api.defaults.baseURL || '');
+
+  if (baseUrl.startsWith('http://') || baseUrl.startsWith('https://')) {
+    const origin = baseUrl.replace(/\/api\/?$/, '');
+    return `${origin}${normalizedPath}`;
+  }
+
+  return normalizedPath;
+};
+
+const sanitizeFileNameSegment = (value = '') =>
+  String(value)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
 
 const TeacherMilestones = () => {
   const [milestones, setMilestones] = useState([]);
@@ -47,6 +91,14 @@ const TeacherMilestones = () => {
   const [successMessage, setSuccessMessage] = useState('');
   const [validationMap, setValidationMap] = useState({});
   const [scrollProgressMap, setScrollProgressMap] = useState({});
+  const { wwccDocumentUrl, wwccDocumentName } = useSiteSettings();
+  const signatureCanvasRefs = useRef({});
+  const signatureDrawingRefs = useRef({});
+  const [wwccDocumentModal, setWwccDocumentModal] = useState({
+    open: false,
+    title: 'WWCC Verification Guide',
+    url: ''
+  });
   const { updateTeacherStatus, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -75,6 +127,235 @@ const TeacherMilestones = () => {
     }
 
     return scrollProgressMap?.[milestoneId]?.[activityId] || 0;
+  };
+
+  const getContractState = (value) => {
+    const base = getTaskState(value);
+    if (!value || typeof value !== 'object') {
+      return {
+        ...base,
+        signerName: '',
+        signatureMode: 'draw',
+        typedSignature: '',
+        drawnSignatureDataUrl: '',
+        signedAt: ''
+      };
+    }
+
+    return {
+      ...base,
+      signerName: String(value.signerName || ''),
+      signatureMode: value.signatureMode === 'typed' ? 'typed' : 'draw',
+      typedSignature: String(value.typedSignature || ''),
+      drawnSignatureDataUrl: String(value.drawnSignatureDataUrl || ''),
+      signedAt: String(value.signedAt || '')
+    };
+  };
+
+  const getSignatureCanvasKey = (milestoneId, activityId) => `${milestoneId}::${activityId}`;
+
+  const resolvePointerPosition = (canvas, event) => {
+    const rect = canvas.getBoundingClientRect();
+    const sourcePoint = event.touches?.[0] || event.changedTouches?.[0] || event;
+    return {
+      x: sourcePoint.clientX - rect.left,
+      y: sourcePoint.clientY - rect.top
+    };
+  };
+
+  const startDrawingSignature = (milestoneId, activityId, event) => {
+    const key = getSignatureCanvasKey(milestoneId, activityId);
+    const canvas = signatureCanvasRefs.current[key];
+    if (!canvas) return;
+
+    if (event.cancelable) {
+      event.preventDefault();
+    }
+
+    const context = canvas.getContext('2d');
+    if (!context) return;
+
+    const { x, y } = resolvePointerPosition(canvas, event);
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    context.lineWidth = 2.5;
+    context.strokeStyle = '#0f172a';
+    context.beginPath();
+    context.moveTo(x, y);
+
+    signatureDrawingRefs.current[key] = {
+      drawing: true,
+      lastX: x,
+      lastY: y
+    };
+  };
+
+  const moveDrawingSignature = (milestoneId, activityId, event) => {
+    const key = getSignatureCanvasKey(milestoneId, activityId);
+    const drawState = signatureDrawingRefs.current[key];
+    if (!drawState?.drawing) return;
+
+    const canvas = signatureCanvasRefs.current[key];
+    if (!canvas) return;
+
+    if (event.cancelable) {
+      event.preventDefault();
+    }
+
+    const context = canvas.getContext('2d');
+    if (!context) return;
+
+    const { x, y } = resolvePointerPosition(canvas, event);
+    context.beginPath();
+    context.moveTo(drawState.lastX, drawState.lastY);
+    context.lineTo(x, y);
+    context.stroke();
+
+    signatureDrawingRefs.current[key] = {
+      drawing: true,
+      lastX: x,
+      lastY: y
+    };
+  };
+
+  const stopDrawingSignature = (milestoneId, activityId) => {
+    const key = getSignatureCanvasKey(milestoneId, activityId);
+    const drawState = signatureDrawingRefs.current[key];
+    if (!drawState?.drawing) return;
+
+    signatureDrawingRefs.current[key] = {
+      drawing: false,
+      lastX: drawState.lastX,
+      lastY: drawState.lastY
+    };
+
+    const canvas = signatureCanvasRefs.current[key];
+    if (!canvas) return;
+    const dataUrl = canvas.toDataURL('image/png');
+    const currentValue = responses[milestoneId]?.[activityId];
+    updateResponse(milestoneId, activityId, {
+      ...getContractState(currentValue),
+      drawnSignatureDataUrl: dataUrl,
+      signedAt: new Date().toISOString()
+    });
+  };
+
+  const clearDrawnSignature = (milestoneId, activityId) => {
+    const key = getSignatureCanvasKey(milestoneId, activityId);
+    const canvas = signatureCanvasRefs.current[key];
+    if (canvas) {
+      const context = canvas.getContext('2d');
+      if (context) {
+        context.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+
+    const currentValue = responses[milestoneId]?.[activityId];
+    updateResponse(milestoneId, activityId, {
+      ...getContractState(currentValue),
+      drawnSignatureDataUrl: ''
+    });
+  };
+
+  const downloadSignedContractCopy = (milestone, activity, contractState) => {
+    const signerName = String(contractState.signerName || '').trim();
+    const typedSignature = String(contractState.typedSignature || '').trim();
+    const drawnSignature = String(contractState.drawnSignatureDataUrl || '').trim();
+    const signatureMode = contractState.signatureMode === 'typed' ? 'typed' : 'draw';
+
+    const hasSignature = signatureMode === 'typed'
+      ? typedSignature.length >= 2
+      : drawnSignature.startsWith('data:image/');
+
+    if (!signerName || !hasSignature) {
+      toast.error('Please add your full name and a valid signature before downloading.');
+      return;
+    }
+
+    const signedAt = contractState.signedAt
+      ? new Date(contractState.signedAt)
+      : new Date();
+    const signedDateLabel = Number.isNaN(signedAt.getTime())
+      ? new Date().toLocaleString()
+      : signedAt.toLocaleString();
+
+    const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const marginX = 44;
+    const bottomMargin = 54;
+    const maxTextWidth = pageWidth - marginX * 2;
+    let cursorY = 52;
+
+    const ensurePageSpace = (requiredHeight = 24) => {
+      if (cursorY + requiredHeight <= pageHeight - bottomMargin) {
+        return;
+      }
+      doc.addPage();
+      cursorY = 52;
+    };
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(20);
+    doc.text(milestone.title || 'Employment Contract', marginX, cursorY);
+    cursorY += 24;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text('Signed teacher copy', marginX, cursorY);
+    cursorY += 18;
+
+    doc.setDrawColor(203, 213, 225);
+    doc.line(marginX, cursorY, pageWidth - marginX, cursorY);
+    cursorY += 22;
+
+    doc.setTextColor(15, 23, 42);
+    doc.setFontSize(11);
+    const contractLines = doc.splitTextToSize(String(activity.scrollContent || ''), maxTextWidth);
+    contractLines.forEach((line) => {
+      ensurePageSpace(16);
+      doc.text(line, marginX, cursorY);
+      cursorY += 16;
+    });
+
+    cursorY += 10;
+    ensurePageSpace(120);
+    doc.setDrawColor(203, 213, 225);
+    doc.line(marginX, cursorY, pageWidth - marginX, cursorY);
+    cursorY += 24;
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(16);
+    doc.text('Signature', marginX, cursorY);
+    cursorY += 20;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(11);
+    doc.text(`Name: ${signerName}`, marginX, cursorY);
+    cursorY += 16;
+    doc.text(`Signed at: ${signedDateLabel}`, marginX, cursorY);
+    cursorY += 16;
+    doc.text(`Method: ${signatureMode === 'typed' ? 'Typed signature' : 'Drawn signature'}`, marginX, cursorY);
+    cursorY += 24;
+
+    if (signatureMode === 'typed') {
+      doc.setFont('times', 'italic');
+      doc.setFontSize(26);
+      doc.text(typedSignature, marginX, cursorY);
+      cursorY += 24;
+    } else {
+      ensurePageSpace(90);
+      doc.addImage(drawnSignature, 'PNG', marginX, cursorY - 6, 220, 72, undefined, 'FAST');
+      cursorY += 78;
+    }
+
+    doc.setDrawColor(15, 23, 42);
+    doc.line(marginX, cursorY, marginX + 240, cursorY);
+
+    const milestoneSlug = sanitizeFileNameSegment(milestone.title) || 'employment-contract';
+    const signerSlug = sanitizeFileNameSegment(signerName) || 'signed';
+    doc.save(`${milestoneSlug}-${signerSlug}.pdf`);
   };
 
   const handlePolicyScroll = (milestoneId, activityId, currentValue, event) => {
@@ -115,10 +396,6 @@ const TeacherMilestones = () => {
     }));
   };
 
-  useEffect(() => {
-    fetchMilestones();
-  }, []);
-
   const completedCount = useMemo(
     () => milestones.filter((milestone) => milestone.is_completed).length,
     [milestones]
@@ -142,7 +419,7 @@ const TeacherMilestones = () => {
       || milestones[0];
   }, [milestones, selectedMilestoneId]);
 
-  const fetchMilestones = async () => {
+  const fetchMilestones = useCallback(async () => {
     setLoading(true);
     try {
       const response = await api.get('/teachers/milestones');
@@ -154,11 +431,22 @@ const TeacherMilestones = () => {
       setScrollProgressMap({});
     } catch (fetchError) {
       console.error('Error fetching milestones:', fetchError);
+
+      if (fetchError.response?.status === 403 && fetchError.response?.data?.requiresModuleQuiz) {
+        toast.error(fetchError.response?.data?.message || 'Please pass the module quiz first.');
+        navigate('/teacher/module-quiz', { replace: true });
+        return;
+      }
+
       setError('Unable to load milestones right now.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [navigate]);
+
+  useEffect(() => {
+    fetchMilestones();
+  }, [fetchMilestones]);
 
   const updateResponse = (milestoneId, activityId, value) => {
     setResponses((prev) => ({
@@ -280,6 +568,13 @@ const TeacherMilestones = () => {
       }
     } catch (submitError) {
       console.error('Error completing milestone:', submitError);
+
+      if (submitError.response?.status === 403 && submitError.response?.data?.requiresModuleQuiz) {
+        toast.error(submitError.response?.data?.message || 'Please pass the module quiz first.');
+        navigate('/teacher/module-quiz', { replace: true });
+        return;
+      }
+
       const validation = submitError.response?.data?.validation;
       if (validation?.results) {
         setValidationMap((prev) => ({
@@ -301,6 +596,25 @@ const TeacherMilestones = () => {
     return Array.from({ length: 15 }, (_value, index) => String(currentYear + index));
   };
 
+  const openWwccDocumentModal = (activity) => {
+    const resolvedUrl = resolveUploadUrl(wwccDocumentUrl || activity?.url || '');
+
+    if (!resolvedUrl) {
+      toast.error('No WWCC document has been uploaded yet. Please ask an admin to upload one.');
+      return;
+    }
+
+    setWwccDocumentModal({
+      open: true,
+      title: wwccDocumentName || activity?.title || 'WWCC Verification Guide',
+      url: resolvedUrl
+    });
+  };
+
+  const closeWwccDocumentModal = () => {
+    setWwccDocumentModal((prev) => ({ ...prev, open: false }));
+  };
+
   if (loading) {
     return <div className="teacher-milestones-loading">Loading milestones...</div>;
   }
@@ -315,7 +629,8 @@ const TeacherMilestones = () => {
   }
 
   return (
-    <div className="teacher-milestones">
+    <>
+      <div className="teacher-milestones">
       <section className="teacher-milestones-hero">
         <div>
           <div className="teacher-milestones-hero-actions">
@@ -351,7 +666,7 @@ const TeacherMilestones = () => {
             >
               <div className="teacher-milestone-nav-top">
                 <span>Step {milestone.order_index}</span>
-                <span>{milestone.is_completed ? 'Done' : 'Pending'}</span>
+                <span>{milestone.admin_redo_required ? 'Redo required' : milestone.is_completed ? 'Done' : 'Pending'}</span>
               </div>
               <strong>{milestone.title}</strong>
               <p>{milestone.summary}</p>
@@ -367,14 +682,18 @@ const TeacherMilestones = () => {
                 <h2>{activeMilestone.title}</h2>
                 <p>{activeMilestone.summary}</p>
               </div>
-              <div className="teacher-milestone-meta">
-                <span>{activeMilestone.activity_count} activities</span>
-              </div>
             </div>
 
             {activeMilestone.is_completed ? (
               <div className="teacher-milestone-complete-banner">
                 Completed on {activeMilestone.completed_at ? new Date(activeMilestone.completed_at).toLocaleDateString() : 'today'}
+              </div>
+            ) : null}
+
+            {activeMilestone.admin_redo_required ? (
+              <div className="teacher-milestone-redo-banner">
+                <strong>This milestone needs to be redone.</strong>
+                <span>{activeMilestone.admin_review_note || 'An admin requested that you review and resubmit this milestone.'}</span>
               </div>
             ) : null}
 
@@ -385,9 +704,18 @@ const TeacherMilestones = () => {
                 const isWwccActivity = activity.type === 'wwcc';
                 const isAtarTranscriptActivity = activity.type === 'atar_transcript';
                 const isTfnActivity = activity.type === 'tfn';
+                const isEmploymentContractActivity = activity.type === 'employment_contract';
                 const isScrollReadActivity = activity.requiresScrollToEnd && Boolean(activity.scrollContent);
                 const taskState = getTaskState(activityValue);
+                const contractState = getContractState(activityValue);
                 const readProgress = getScrollProgress(activeMilestone.id, activity.id, taskState);
+                const canDownloadSignedContract = Boolean(
+                  contractState.signerName.trim()
+                  && (
+                    (contractState.signatureMode === 'typed' && contractState.typedSignature.trim().length >= 2)
+                    || (contractState.signatureMode === 'draw' && contractState.drawnSignatureDataUrl.startsWith('data:image/'))
+                  )
+                );
 
                 return (
                   <article key={activity.id} className="teacher-activity-card">
@@ -409,11 +737,13 @@ const TeacherMilestones = () => {
                         <div className="teacher-wwcc-copy-block">
                           <h3>{activity.title}</h3>
                           <p>{activity.prompt}</p>
-                          {activity.url ? (
-                            <a href={activity.url} target="_blank" rel="noreferrer" className="teacher-resource-link teacher-wwcc-link">
-                              {activity.buttonLabel || 'Find out more information here'}
-                            </a>
-                          ) : null}
+                          <button
+                            type="button"
+                            className="teacher-resource-link teacher-wwcc-link"
+                            onClick={() => openWwccDocumentModal(activity)}
+                          >
+                            Open WWCC Document
+                          </button>
                         </div>
 
                         {activeMilestone.is_completed ? (
@@ -426,7 +756,7 @@ const TeacherMilestones = () => {
                           </div>
                         ) : null}
 
-                        {!activeMilestone.is_completed && activity.url ? (
+                        {!activeMilestone.is_completed ? (
                           <div className="teacher-wwcc-spacer" />
                         ) : null}
 
@@ -577,7 +907,182 @@ const TeacherMilestones = () => {
                       </div>
                     ) : null}
 
-                    {activity.type !== 'wwcc' && activity.type !== 'atar_transcript' && activity.type !== 'tfn' ? (
+                    {isEmploymentContractActivity ? (
+                      <div className="teacher-contract-card">
+                        <div className="teacher-activity-head">
+                          <div>
+                            <h3>{index + 1}. {activity.title}</h3>
+                          </div>
+                          {activity.required ? <span className="teacher-required-pill">Required</span> : <span className="teacher-optional-pill">Optional</span>}
+                        </div>
+                        {activity.prompt ? <p>{activity.prompt}</p> : null}
+                        {activity.helperText ? <small>{activity.helperText}</small> : null}
+
+                        {activeMilestone.is_completed ? (
+                          <div className="teacher-policy-complete-card">
+                            <strong>Employment contract signed</strong>
+                            <p>Your signed contract details have been saved. You can still download your signed copy below.</p>
+                          </div>
+                        ) : null}
+
+                        {isScrollReadActivity ? (
+                          <div className="teacher-policy-reader teacher-contract-reader">
+                            <div className="teacher-policy-reader-head">
+                              <strong>Employment Contract</strong>
+                              <span>{readProgress}% read</span>
+                            </div>
+                            <div className="teacher-policy-progress">
+                              <span style={{ width: `${readProgress}%` }} />
+                            </div>
+                            <div
+                              className="teacher-scroll-content policy"
+                              onScroll={(event) => handlePolicyScroll(activeMilestone.id, activity.id, activityValue, event)}
+                            >
+                              <pre>{activity.scrollContent}</pre>
+                            </div>
+                            <div className={`teacher-scroll-hint ${contractState.scrolledToEnd ? 'ready' : ''}`}>
+                              {contractState.scrolledToEnd
+                                ? 'You have reached the end. You can now sign and acknowledge the contract.'
+                                : 'Scroll to the very bottom to unlock signing.'}
+                            </div>
+                          </div>
+                        ) : null}
+
+                        <div className="teacher-contract-signing-grid">
+                          <div className="teacher-contract-field">
+                            <label className="teacher-wwcc-label">{activity.signatureNameLabel || 'Full legal name'}</label>
+                            <input
+                              type="text"
+                              className="teacher-contract-input"
+                              value={contractState.signerName}
+                              onChange={(event) => updateResponse(activeMilestone.id, activity.id, {
+                                ...contractState,
+                                signerName: event.target.value,
+                                signedAt: new Date().toISOString()
+                              })}
+                              placeholder="Enter your full name"
+                              disabled={activeMilestone.is_completed}
+                            />
+                          </div>
+
+                          <div className="teacher-contract-field">
+                            <label className="teacher-wwcc-label">{activity.signatureModeLabel || 'Signature type'}</label>
+                            <div className="teacher-contract-mode-switch">
+                              <button
+                                type="button"
+                                className={`teacher-contract-mode-btn ${contractState.signatureMode === 'draw' ? 'active' : ''}`}
+                                onClick={() => updateResponse(activeMilestone.id, activity.id, {
+                                  ...contractState,
+                                  signatureMode: 'draw'
+                                })}
+                                disabled={activeMilestone.is_completed}
+                              >
+                                Draw signature
+                              </button>
+                              <button
+                                type="button"
+                                className={`teacher-contract-mode-btn ${contractState.signatureMode === 'typed' ? 'active' : ''}`}
+                                onClick={() => updateResponse(activeMilestone.id, activity.id, {
+                                  ...contractState,
+                                  signatureMode: 'typed'
+                                })}
+                                disabled={activeMilestone.is_completed}
+                              >
+                                Type signature
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        {contractState.signatureMode === 'typed' ? (
+                          <div className="teacher-contract-field">
+                            <label className="teacher-wwcc-label">{activity.typedSignatureLabel || 'Type your signature'}</label>
+                            <input
+                              type="text"
+                              className="teacher-contract-input teacher-contract-signature-input"
+                              value={contractState.typedSignature}
+                              onChange={(event) => updateResponse(activeMilestone.id, activity.id, {
+                                ...contractState,
+                                typedSignature: event.target.value,
+                                signedAt: new Date().toISOString()
+                              })}
+                              placeholder="Type your signature"
+                              disabled={activeMilestone.is_completed}
+                            />
+                          </div>
+                        ) : (
+                          <div className="teacher-contract-field">
+                            <div className="teacher-contract-draw-head">
+                              <label className="teacher-wwcc-label">{activity.drawnSignatureLabel || 'Draw your signature'}</label>
+                              <button
+                                type="button"
+                                className="teacher-contract-clear-btn"
+                                onClick={() => clearDrawnSignature(activeMilestone.id, activity.id)}
+                                disabled={activeMilestone.is_completed}
+                              >
+                                {activity.clearSignatureLabel || 'Clear'}
+                              </button>
+                            </div>
+                            <canvas
+                              ref={(node) => {
+                                const key = getSignatureCanvasKey(activeMilestone.id, activity.id);
+                                if (node) {
+                                  signatureCanvasRefs.current[key] = node;
+                                  const context = node.getContext('2d');
+                                  if (context) {
+                                    context.clearRect(0, 0, node.width, node.height);
+                                    if (contractState.drawnSignatureDataUrl) {
+                                      const image = new Image();
+                                      image.onload = () => {
+                                        context.clearRect(0, 0, node.width, node.height);
+                                        context.drawImage(image, 0, 0, node.width, node.height);
+                                      };
+                                      image.src = contractState.drawnSignatureDataUrl;
+                                    }
+                                  }
+                                }
+                              }}
+                              width={560}
+                              height={180}
+                              className={`teacher-contract-canvas ${activeMilestone.is_completed ? 'disabled' : ''}`}
+                              onMouseDown={(event) => startDrawingSignature(activeMilestone.id, activity.id, event)}
+                              onMouseMove={(event) => moveDrawingSignature(activeMilestone.id, activity.id, event)}
+                              onMouseUp={() => stopDrawingSignature(activeMilestone.id, activity.id)}
+                              onMouseLeave={() => stopDrawingSignature(activeMilestone.id, activity.id)}
+                              onTouchStart={(event) => startDrawingSignature(activeMilestone.id, activity.id, event)}
+                              onTouchMove={(event) => moveDrawingSignature(activeMilestone.id, activity.id, event)}
+                              onTouchEnd={() => stopDrawingSignature(activeMilestone.id, activity.id)}
+                            />
+                          </div>
+                        )}
+
+                        <div className="teacher-contract-actions">
+                          <label className="teacher-check-row">
+                            <input
+                              type="checkbox"
+                              checked={contractState.acknowledged}
+                              onChange={(event) => updateResponse(activeMilestone.id, activity.id, {
+                                ...contractState,
+                                acknowledged: event.target.checked
+                              })}
+                              disabled={activeMilestone.is_completed || (activity.requiresScrollToEnd && !contractState.scrolledToEnd)}
+                            />
+                            {activity.checkboxLabel || 'I have read and accepted the employment contract'}
+                          </label>
+
+                          <button
+                            type="button"
+                            className="teacher-resource-link teacher-contract-download-btn"
+                            onClick={() => downloadSignedContractCopy(activeMilestone, activity, contractState)}
+                            disabled={!canDownloadSignedContract}
+                          >
+                            {activity.downloadLabel || 'Download signed copy'}
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+
+                    {activity.type !== 'wwcc' && activity.type !== 'atar_transcript' && activity.type !== 'tfn' && activity.type !== 'employment_contract' ? (
                       <div className="teacher-activity-action-row">
                       {activeMilestone.is_completed && isScrollReadActivity ? (
                         <div className="teacher-policy-complete-card">
@@ -681,7 +1186,52 @@ const TeacherMilestones = () => {
           </section>
         ) : null}
       </div>
-    </div>
+      </div>
+
+      {wwccDocumentModal.open ? (
+        <div className="teacher-wwcc-modal-overlay" onClick={closeWwccDocumentModal}>
+          <div className="teacher-wwcc-modal" onClick={(event) => event.stopPropagation()}>
+            <div className="teacher-wwcc-modal-header">
+              <h3>{wwccDocumentModal.title}</h3>
+              <button
+                type="button"
+                className="teacher-wwcc-modal-close"
+                onClick={closeWwccDocumentModal}
+                aria-label="Close WWCC document"
+              >
+                ×
+              </button>
+            </div>
+
+            <p className="teacher-wwcc-modal-subtitle">
+              This is the current WWCC reference document uploaded by admin for teacher onboarding.
+            </p>
+
+            <div className="teacher-wwcc-modal-viewer-wrap">
+              <iframe
+                src={wwccDocumentModal.url}
+                title="WWCC document"
+                className="teacher-wwcc-modal-viewer"
+              />
+            </div>
+
+            <div className="teacher-wwcc-modal-actions">
+              <a
+                href={wwccDocumentModal.url}
+                target="_blank"
+                rel="noreferrer"
+                className="teacher-resource-link"
+              >
+                Open in new tab
+              </a>
+              <button type="button" className="teacher-milestone-submit" onClick={closeWwccDocumentModal}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 };
 

@@ -113,9 +113,10 @@
   padding: 11px 10px;
   text-align: left;
   border-bottom: 1px solid rgba(226, 232, 240, 0.95);
-  white-space: nowrap;
+  white-space: normal;
+  word-break: break-word;
   overflow: hidden;
-  text-overflow: ellipsis;
+  text-overflow: clip;
 }
 
 .interview-list-card th:first-child { border-top-left-radius: 14px; }
@@ -157,48 +158,51 @@
 }
 
 /* Column width hints */
-.interview-list-card th:nth-child(1)  { width: 14%; }  /* Teacher Name */
-.interview-list-card th:nth-child(2)  { width: 17%; }  /* Email */
+.interview-list-card th:nth-child(1)  { width: 15%; }  /* Teacher Name */
+.interview-list-card th:nth-child(2)  { width: 18%; }  /* Email */
 .interview-list-card th:nth-child(3)  { width: 7%;  }  /* Score */
-.interview-list-card th:nth-child(4)  { width: 14%; }  /* Recommendation */
-.interview-list-card th:nth-child(5)  { width: 15%; }  /* Interview Date & Time */
+.interview-list-card th:nth-child(4)  { width: 16%; letter-spacing: 0.02em; }  /* Recommendation */
+.interview-list-card th:nth-child(5)  { width: 18%; }  /* Interview Date & Time */
 .interview-list-card th:nth-child(6)  { width: 11%; }  /* Status */
-.interview-list-card th:nth-child(7)  { width: 22%; }  /* Actions */
+.interview-list-card th:nth-child(7)  { width: 15%; }  /* Actions */
+
+/* Recommendation cell — let the badge fill and wrap naturally */
+.interview-list-card td:nth-child(4) {
+  vertical-align: middle;
+  padding: 8px 10px;
+  white-space: normal;
+}
 
 .action-buttons {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   gap: 5px;
-  align-items: stretch;
+  align-items: center;
+  justify-content: flex-start;
 }
 
-/* Labeled pill buttons with icon + text */
+/* Compact icon-only square buttons */
 .action-btn {
   position: relative;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border: none;
   border-radius: 8px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  font-family: inherit;
-  letter-spacing: 0.01em;
-  padding: 0 10px;
+  flex-shrink: 0;
   transition: all 0.18s ease;
-  white-space: nowrap;
-  width: 100%;
 }
 
+/* Hide text labels — icon only */
 .action-btn span {
-  line-height: 1;
+  display: none;
 }
 
 .action-btn i {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   flex-shrink: 0;
 }
 
@@ -209,6 +213,13 @@
   border: 1px solid rgba(99, 102, 241, 0.2);
 }
 
+.action-btn.view:not(:disabled):hover {
+  background: linear-gradient(135deg, #C7D2FE, #A5B4FC);
+  color: #1e1b4b;
+  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.32);
+  transform: translateY(-1px);
+}
+
 .action-btn.approve {
   background: linear-gradient(135deg, #D1FAE5, #A7F3D0);
   color: #064E3B;
@@ -216,11 +227,25 @@
   border: 1px solid rgba(16, 185, 129, 0.2);
 }
 
+.action-btn.approve:not(:disabled):hover {
+  background: linear-gradient(135deg, #6EE7B7, #34D399);
+  color: #022c22;
+  box-shadow: 0 3px 10px rgba(16, 185, 129, 0.32);
+  transform: translateY(-1px);
+}
+
 .action-btn.reject {
   background: linear-gradient(135deg, #FEE2E2, #FECACA);
   color: #7F1D1D;
   box-shadow: 0 1px 4px rgba(239, 68, 68, 0.18);
   border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+.action-btn.reject:not(:disabled):hover {
+  background: linear-gradient(135deg, #FCA5A5, #F87171);
+  color: #450a0a;
+  box-shadow: 0 3px 10px rgba(239, 68, 68, 0.32);
+  transform: translateY(-1px);
 }
 
 .action-btn:disabled {
@@ -283,14 +308,21 @@
 }
 
 .recommendation-badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: 8px;
   color: #fff;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 700;
-  white-space: nowrap;
+  white-space: normal;
+  word-break: break-word;
+  text-align: center;
+  line-height: 1.3;
   box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  width: 100%;
+  box-sizing: border-box;
 }
 
 /* =========================================

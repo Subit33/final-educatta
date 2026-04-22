@@ -1,0 +1,756 @@
+/* ─── Page shell ──────────────────────────────────────────────────────────── */
+.teacher-modules {
+  min-height: 100vh;
+  width: 100%;
+  padding: 28px;
+  box-sizing: border-box;
+  background: #f8fafc;
+  color: #1f2937;
+}
+
+/* ─── Page header ─────────────────────────────────────────────────────────── */
+.teacher-modules-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 24px 28px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+}
+
+.teacher-modules-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.teacher-modules-header h1 {
+  margin: 10px 0 8px;
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #0f172a;
+}
+
+.teacher-modules-header p {
+  margin: 0;
+  max-width: 680px;
+  color: #64748b;
+  line-height: 1.65;
+  font-size: 0.95rem;
+}
+
+.teacher-modules-logout {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 16px;
+  border-radius: 8px;
+  border: 1px solid #fecaca;
+  background: #fff;
+  color: #b91c1c;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.teacher-modules-logout:hover {
+  background: #fff5f5;
+  border-color: #f87171;
+}
+
+/* ─── Quiz warning banner ─────────────────────────────────────────────────── */
+.teacher-modules-quiz-warning {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+}
+
+.teacher-modules-quiz-warning-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.teacher-modules-quiz-warning-icon {
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #fef3c7;
+  border: 1px solid #fde68a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #b45309;
+  font-size: 1rem;
+}
+
+.teacher-modules-quiz-warning-body {
+  flex: 1;
+}
+
+.teacher-modules-quiz-warning-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #78350f;
+}
+
+.teacher-modules-quiz-warning-lead {
+  margin: 5px 0 0;
+  font-size: 0.875rem;
+  color: #92400e;
+  line-height: 1.65;
+}
+
+.teacher-modules-quiz-warning-rules {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: #78350f;
+  display: grid;
+  gap: 5px;
+}
+
+.teacher-modules-quiz-warning-rules li {
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+.teacher-modules-quiz-warning-note {
+  margin: 10px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: #a16207;
+}
+
+.teacher-modules-quiz-warning-pills {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.teacher-modules-quiz-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+  white-space: nowrap;
+}
+
+.teacher-modules-quiz-pill.danger {
+  background: #fff1f2;
+  color: #be123c;
+  border-color: #fecdd3;
+}
+
+@media (max-width: 768px) {
+  .teacher-modules-quiz-warning {
+    gap: 10px;
+  }
+
+  .teacher-modules-quiz-warning-main {
+    gap: 10px;
+  }
+
+  .teacher-modules-quiz-warning-pills {
+    align-items: flex-start;
+  }
+}
+
+/* ─── Stats overview grid ─────────────────────────────────────────────────── */
+.teacher-modules-overview-grid {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.teacher-modules-overview-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+.teacher-modules-overview-card.featured {
+  border-color: #bfdbfe;
+  background: #f8faff;
+}
+
+.teacher-modules-overview-card span {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+
+.teacher-modules-overview-card strong {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #0f172a;
+}
+
+.teacher-modules-overview-card p {
+  margin: 3px 0 0;
+  color: #64748b;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+/* ─── Icon shells ─────────────────────────────────────────────────────────── */
+.teacher-modules-overview-icon-shell,
+.teacher-modules-section-icon,
+.teacher-modules-page-icon,
+.teacher-modules-tracker-icon,
+.teacher-modules-page-icon-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.teacher-modules-overview-icon-shell {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  font-size: 1.1rem;
+}
+
+.teacher-modules-page-icon-inline {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  font-size: 1.1rem;
+}
+
+/* Accent colours — all toned-down, no green */
+.teacher-modules-overview-icon-shell.accent-sea,
+.teacher-modules-section-icon.accent-sea,
+.teacher-modules-page-icon.accent-sea,
+.teacher-modules-tracker-icon.accent-sea,
+.teacher-modules-page-icon-inline.accent-sea,
+.teacher-modules-story-chip.accent-sea {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.teacher-modules-overview-icon-shell.accent-sky,
+.teacher-modules-section-icon.accent-sky,
+.teacher-modules-page-icon.accent-sky,
+.teacher-modules-tracker-icon.accent-sky,
+.teacher-modules-page-icon-inline.accent-sky,
+.teacher-modules-story-chip.accent-sky {
+  background: #f0f9ff;
+  color: #0369a1;
+}
+
+.teacher-modules-overview-icon-shell.accent-amber,
+.teacher-modules-section-icon.accent-amber,
+.teacher-modules-page-icon.accent-amber,
+.teacher-modules-tracker-icon.accent-amber,
+.teacher-modules-page-icon-inline.accent-amber,
+.teacher-modules-story-chip.accent-amber {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.teacher-modules-overview-icon-shell.accent-rose,
+.teacher-modules-section-icon.accent-rose,
+.teacher-modules-page-icon.accent-rose,
+.teacher-modules-tracker-icon.accent-rose,
+.teacher-modules-page-icon-inline.accent-rose,
+.teacher-modules-story-chip.accent-rose {
+  background: #fff1f2;
+  color: #be123c;
+}
+
+/* ─── Content layout ──────────────────────────────────────────────────────── */
+.teacher-modules-layout {
+  margin-top: 20px;
+}
+
+.teacher-modules-sidebar-card,
+.teacher-modules-section-nav,
+.teacher-modules-content-card,
+.teacher-modules-modal-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+}
+
+.teacher-modules-content-card {
+  position: relative;
+  padding: 32px;
+  min-height: 580px;
+}
+
+/* All accent variants → plain white (no coloured bg) */
+.teacher-modules-content-card.accent-sea,
+.teacher-modules-content-card.accent-sky,
+.teacher-modules-content-card.accent-amber,
+.teacher-modules-content-card.accent-rose {
+  background: #ffffff;
+}
+
+/* ─── Content stage animation ─────────────────────────────────────────────── */
+.teacher-modules-content-stage {
+  animation: teacher-modules-stage-in 0.28s ease;
+}
+
+@keyframes teacher-modules-stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ─── Content top section ─────────────────────────────────────────────────── */
+.teacher-modules-content-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  align-items: flex-start;
+  padding-bottom: 24px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.teacher-modules-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.28rem 0.62rem;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.teacher-modules-heading-block {
+  max-width: 820px;
+}
+
+.teacher-modules-title-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.teacher-modules-kicker {
+  display: block;
+  margin-bottom: 4px;
+  color: #94a3b8;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.teacher-modules-content-top h2 {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #0f172a;
+}
+
+.teacher-modules-subtitle {
+  margin: 12px 0 0;
+  font-size: 0.95rem;
+  line-height: 1.75;
+  color: #475569;
+}
+
+.teacher-modules-section-caption {
+  margin: 8px 0 0;
+  color: #64748b;
+  line-height: 1.6;
+  font-weight: 600;
+  font-size: 0.86rem;
+}
+
+.teacher-modules-content-top p {
+  margin: 0;
+  max-width: 720px;
+  color: #475569;
+  line-height: 1.7;
+}
+
+.teacher-modules-page-meta {
+  min-width: 110px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  color: #94a3b8;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.teacher-modules-page-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  margin-bottom: 8px;
+  font-size: 1.1rem;
+}
+
+.teacher-modules-page-meta strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+/* ─── Status chips ────────────────────────────────────────────────────────── */
+.teacher-modules-story-intro {
+  margin-top: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.teacher-modules-story-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.42rem 0.72rem;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.teacher-modules-story-chip.soft {
+  background: #f8fafc;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+
+/* ─── Video block ─────────────────────────────────────────────────────────── */
+.teacher-modules-video-block {
+  margin-top: 24px;
+  padding: 18px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.teacher-modules-video-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.teacher-modules-video-head h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.teacher-modules-video-head span {
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.teacher-modules-video {
+  width: 100%;
+  margin-top: 12px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #0f172a;
+  max-height: 340px;
+  display: block;
+}
+
+.teacher-modules-video-progress {
+  margin-top: 8px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+/* ─── Reading content ─────────────────────────────────────────────────────── */
+.teacher-modules-reading-block {
+  margin-top: 24px;
+  display: grid;
+  gap: 16px;
+}
+
+.teacher-modules-reading-block p {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.9;
+  color: #374151;
+}
+
+/* ─── Key takeaways ───────────────────────────────────────────────────────── */
+.teacher-modules-highlight-box {
+  margin-top: 28px;
+  padding: 22px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+/* All accent variants → same neutral background */
+.teacher-modules-highlight-box.accent-sea,
+.teacher-modules-highlight-box.accent-sky,
+.teacher-modules-highlight-box.accent-amber,
+.teacher-modules-highlight-box.accent-rose {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.teacher-modules-highlight-box h3 {
+  margin: 0 0 14px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #0f172a;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.teacher-modules-highlight-box ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.teacher-modules-highlight-box li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 10px;
+  line-height: 1.7;
+  color: #475569;
+  font-size: 0.95rem;
+}
+
+.teacher-modules-highlight-box li:last-child {
+  margin-bottom: 0;
+}
+
+.teacher-modules-highlight-box li i {
+  margin-top: 5px;
+  color: #2563eb;
+  font-size: 0.8rem;
+}
+
+/* ─── Navigation footer ───────────────────────────────────────────────────── */
+.teacher-modules-footer {
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px solid #f1f5f9;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.teacher-modules-nav {
+  gap: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 8px;
+  padding: 11px 20px;
+  background: #2563eb;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.teacher-modules-nav:hover {
+  background: #1d4ed8;
+}
+
+.teacher-modules-nav.secondary {
+  background: #ffffff;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+
+.teacher-modules-nav.secondary:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.teacher-modules-nav:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ─── Logout modal ────────────────────────────────────────────────────────── */
+.teacher-modules-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(4px);
+}
+
+.teacher-modules-modal-card {
+  position: relative;
+  width: min(480px, 100%);
+  padding: 28px;
+}
+
+.teacher-modules-modal-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  border: none;
+  background: transparent;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: background 0.15s ease;
+}
+
+.teacher-modules-modal-close:hover {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.teacher-modules-modal-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.28rem 0.62rem;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.teacher-modules-modal-card h3 {
+  margin: 14px 0 8px;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.teacher-modules-modal-card p {
+  margin: 0;
+  line-height: 1.7;
+  color: #475569;
+  font-size: 0.9rem;
+}
+
+.teacher-modules-modal-actions {
+  margin-top: 22px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* ─── Responsive ──────────────────────────────────────────────────────────── */
+@media (max-width: 1024px) {
+  .teacher-modules-overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .teacher-modules {
+    padding: 16px;
+  }
+
+  .teacher-modules-overview-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .teacher-modules-header,
+  .teacher-modules-content-card {
+    padding: 20px;
+  }
+
+  .teacher-modules-header {
+    flex-direction: column;
+  }
+
+  .teacher-modules-content-top {
+    flex-direction: column;
+  }
+
+  .teacher-modules-footer,
+  .teacher-modules-modal-actions {
+    flex-direction: column;
+  }
+
+  .teacher-modules-title-row {
+    align-items: flex-start;
+  }
+
+  .teacher-modules-page-meta {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .teacher-modules-nav,
+  .teacher-modules-logout {
+    width: 100%;
+    justify-content: center;
+  }
+}

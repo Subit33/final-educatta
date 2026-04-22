@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useSiteSettings } from '../../context/SiteSettingsContext';
+import { MODULE_SECTIONS, PAGE_ICONS } from '../teacher/TeacherModules';
 import EducattaLogo from './EducattaLogo';
 import './Sidebar.css';
 
@@ -26,10 +27,21 @@ const resolveAssetUrl = (assetPath) => {
   return assetPath;
 };
 
+const getTeacherModulesStorageKey = (userId) => `teacherModulesCompleted:${userId || 'unknown'}`;
+const getTeacherModulesUnlockedKey = (userId) => `teacherModulesUnlocked:${userId || 'unknown'}`;
+const getTeacherModuleQuizPassedStorageKey = (userId) => `teacherModuleQuizPassed:${userId || 'unknown'}`;
+
+const MODULE_SECTION_SUBHEADINGS = {
+  'Getting Started': 'Foundation and onboarding basics',
+  'Teaching The Educatta Way': 'Core teaching principles and approach',
+  'Official Documents': 'Profile and compliance essentials',
+  'Finish Line': 'Final transition into milestones'
+};
+
 const Sidebar = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { logout, user } = useAuth();
+  const { logout, user, teacherStatus } = useAuth();
   const { siteName } = useSiteSettings();
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -39,6 +51,81 @@ const Sidebar = () => {
     if (!user) return [];
     
     if (user.role === 'teacher') {
+      const modulesCompleted = localStorage.getItem(getTeacherModulesStorageKey(user.id)) === 'true';
+      const rawUnlocked = Number(localStorage.getItem(getTeacherModulesUnlockedKey(user.id)));
+      const maxUnlockedIndex = Number.isInteger(rawUnlocked) ? rawUnlocked : 0;
+      const moduleQuizPassed = localStorage.getItem(getTeacherModuleQuizPassedStorageKey(user.id)) === 'true';
+
+      if (teacherStatus === 'interview_completed') {
+        // Once quiz is passed, show clean milestones interface without module clutter
+        if (moduleQuizPassed) {
+          return [
+            { 
+              id: 'milestones', 
+              label: 'Milestones', 
+              icon: '🏆',
+              path: '/teacher/milestones'
+            },
+            { 
+              id: 'dashboard', 
+              label: 'Dashboard', 
+              icon: '🏠',
+              path: '/teacher/dashboard'
+            },
+            { 
+              id: 'profile', 
+              label: 'Profile', 
+              icon: '👤',
+              path: '/teacher/profile'
+            },
+            { 
+              id: 'settings', 
+              label: 'Settings', 
+              icon: '⚙️',
+              path: '/teacher/settings'
+            }
+          ];
+        }
+
+        // Still in modules/quiz phase - show module navigation
+        const interviewCompletedItems = MODULE_SECTIONS.flatMap((section, sectionIndex) => {
+          const prefixCount = MODULE_SECTIONS
+            .slice(0, sectionIndex)
+            .reduce((total, currentSection) => total + currentSection.pages.length, 0);
+
+          const sectionHeader = {
+            id: `module-group-${sectionIndex}`,
+            type: 'group',
+            heading: section.title,
+            subheading: MODULE_SECTION_SUBHEADINGS[section.title] || section.description,
+            iconClass: section.icon
+          };
+
+          const sectionPages = section.pages.map((page, pageIndex) => ({
+            locked: (prefixCount + pageIndex) > maxUnlockedIndex,
+            id: `module-${prefixCount + pageIndex}`,
+            label: page.title,
+            iconClass: PAGE_ICONS[page.title] || section.icon,
+            path: (prefixCount + pageIndex) > maxUnlockedIndex
+              ? null
+              : `/teacher/modules?page=${prefixCount + pageIndex}`
+          }));
+
+          return [sectionHeader, ...sectionPages];
+        });
+
+        if (modulesCompleted) {
+          interviewCompletedItems.push({
+            id: 'module-quiz',
+            label: 'Module Quiz',
+            iconClass: 'fa-solid fa-circle-question',
+            path: '/teacher/module-quiz'
+          });
+        }
+
+        return interviewCompletedItems;
+      }
+
       return [
         { 
           id: 'home', 
@@ -46,12 +133,14 @@ const Sidebar = () => {
           icon: '🏠',
           path: '/teacher/dashboard'
         },
-        { 
-          id: 'interview', 
-          label: 'Interview', 
-          icon: '🗓️',
-          path: '/teacher/book-interview'
-        },
+        ...(teacherStatus === 'approved' || teacherStatus === 'interview_scheduled' ? [
+          {
+            id: 'interview',
+            label: 'Interview',
+            icon: '🗓️',
+            path: '/teacher/book-interview'
+          }
+        ] : []),
         { 
           id: 'milestones', 
           label: 'Milestones', 
@@ -60,15 +149,9 @@ const Sidebar = () => {
         },
         { 
           id: 'courses', 
-          label: 'My Courses', 
+          label: 'My Classes', 
           icon: '📚',
           path: '/teacher/courses'
-        },
-        { 
-          id: 'students', 
-          label: 'Students', 
-          icon: '👥',
-          path: '/teacher/students'
         },
         { 
           id: 'assignments', 
@@ -285,6 +368,10 @@ const Sidebar = () => {
   const menuItems = getMenuItems();
 
   const handleMenuClick = (item) => {
+    if (item?.locked) {
+      return;
+    }
+
     if (item && item.path) {
       navigate(item.path);
     }
@@ -318,6 +405,10 @@ const Sidebar = () => {
 
   const isActive = (item) => {
     if (item.path) {
+      const currentPath = `${location.pathname}${location.search}`;
+      if (item.path.includes('?')) {
+        return currentPath === item.path;
+      }
       return location.pathname === item.path;
     }
     // For hash-based navigation (legacy)
@@ -346,16 +437,36 @@ const Sidebar = () => {
       <nav className="sidebar-nav">
         <ul className="menu-list">
           {menuItems.map((item) => (
-            <li key={item.id}>
-              <button
-                className={`menu-item ${isActive(item) ? 'active' : ''}`}
-                onClick={() => handleMenuClick(item)}
-                title={isCollapsed ? item.label : ''}
-              >
-                <span className="menu-icon">{item.icon}</span>
-                {!isCollapsed && <span className="menu-label">{item.label}</span>}
-              </button>
-            </li>
+            item.type === 'group' ? (
+              <li key={item.id} className="menu-group-item">
+                {!isCollapsed && (
+                  <div className="menu-group">
+                    <span className="menu-group-icon"><i className={item.iconClass} /></span>
+                    <div className="menu-group-copy">
+                      <strong>{item.heading}</strong>
+                      <small>{item.subheading}</small>
+                    </div>
+                  </div>
+                )}
+              </li>
+            ) : (
+              <li key={item.id}>
+                <button
+                  className={`menu-item ${isActive(item) ? 'active' : ''} ${item.locked ? 'locked' : ''}`}
+                  onClick={() => handleMenuClick(item)}
+                  title={isCollapsed ? item.label : ''}
+                  disabled={item.locked}
+                >
+                  <span className="menu-icon">
+                    {item.locked
+                      ? <i className="fa-solid fa-lock" />
+                      : (item.iconClass ? <i className={item.iconClass} /> : item.icon)}
+                  </span>
+                  {!isCollapsed && <span className="menu-label">{item.label}</span>}
+                  {!isCollapsed && item.locked && <span className="menu-lock-pill">Locked</span>}
+                </button>
+              </li>
+            )
           ))}
         </ul>
       </nav>

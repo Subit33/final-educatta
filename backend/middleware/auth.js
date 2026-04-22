@@ -20,6 +20,11 @@ const authenticate = async (req, res, next) => {
     }
     
     const user = result.rows[0];
+
+    if (user.status && user.status !== 'active') {
+      return res.status(403).json({ message: 'Account is inactive.' });
+    }
+
     req.user = user;
     next();
   } catch (error) {

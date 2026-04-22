@@ -1,9 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import LoadingSpinner from '../common/LoadingSpinner';
 import '../styles/TeacherDashboard.css';
+
+const getTeacherModulesStorageKey = (userId) => `teacherModulesCompleted:${userId || 'unknown'}`;
+const getTeacherModuleQuizPassedStorageKey = (userId) => `teacherModuleQuizPassed:${userId || 'unknown'}`;
 
 const TeacherDashboard = () => {
   const [teacher, setTeacher] = useState(null);
@@ -11,7 +14,7 @@ const TeacherDashboard = () => {
   const [error, setError] = useState(null);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const navigate = useNavigate();
-  const { logout, updateTeacherStatus } = useAuth();
+  const { logout, updateTeacherStatus, user } = useAuth();
 
   // Define all handlers at the top to avoid "used before defined" warnings
   const handleLogoutClick = () => {
@@ -40,7 +43,7 @@ const TeacherDashboard = () => {
           </div>
           <div className="logout-modal-badge">Teacher Portal</div>
           <h3>Ready to sign out?</h3>
-          <p>We will keep your milestones, interview progress, and account updates exactly where you left them.</p>
+          <p>We will keep your modules, quiz, milestones, interview progress, and account updates exactly where you left them.</p>
           <div className="logout-modal-note">
             <strong>Your progress is safe</strong>
             <span>You can come back later and continue without losing your place.</span>
@@ -58,16 +61,26 @@ const TeacherDashboard = () => {
     navigate('/teacher/book-interview');
   };
 
-  const handleMilestones = () => {
-    navigate('/teacher/milestones');
+  const handleModules = () => {
+    navigate('/teacher/modules');
   };
 
   useEffect(() => {
-    fetchTeacherData();
-  }, []);
+    if (!teacher) return;
 
-  // Update fetchTeacherData function with debug logging
-  const fetchTeacherData = async () => {
+    if (teacher.interview_completed && teacher.application_status !== 'active') {
+      const modulesCompleted = localStorage.getItem(getTeacherModulesStorageKey(user?.id)) === 'true';
+      const moduleQuizPassed = localStorage.getItem(getTeacherModuleQuizPassedStorageKey(user?.id)) === 'true';
+
+      if (!modulesCompleted) {
+        navigate('/teacher/modules', { replace: true });
+      } else {
+        navigate(moduleQuizPassed ? '/teacher/milestones' : '/teacher/module-quiz', { replace: true });
+      }
+    }
+  }, [teacher, navigate, user]);
+
+  const fetchTeacherData = useCallback(async () => {
     try {
       const response = await api.get('/teachers/me');
       setTeacher(response.data);
@@ -75,6 +88,10 @@ const TeacherDashboard = () => {
       // Update context + localStorage so sidebar re-renders without a page reload
       const teacherStatus = response.data.application_status || 'pending';
       updateTeacherStatus(teacherStatus);
+      localStorage.setItem(
+        getTeacherModuleQuizPassedStorageKey(user?.id),
+        response.data.module_quiz_passed ? 'true' : 'false'
+      );
       
       // Add debug logging
       console.log('Teacher data:', response.data);
@@ -87,7 +104,11 @@ const TeacherDashboard = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [updateTeacherStatus, user?.id]);
+
+  useEffect(() => {
+    fetchTeacherData();
+  }, [fetchTeacherData]);
 
   // Add a loading state check at the beginning of the component
   if (loading) {
@@ -123,17 +144,6 @@ const TeacherDashboard = () => {
 
   // Get the interview completed status, default to false if it's undefined
   const interviewCompleted = teacher?.interview_completed || false;
-
-  // Get the milestones completed count, default to 0 if it's undefined
-  const milestonesCompleted = teacher?.milestones_completed || 0;
-
-  // Get the total milestones count from the profile payload
-  const totalMilestones = teacher?.milestones?.length || 0;
-  
-  // Calculate milestone progress percentage
-  const progressPercentage = totalMilestones > 0
-    ? Math.round((milestonesCompleted / totalMilestones) * 100)
-    : 0;
 
   // Pending teachers must wait for admin approval before booking an interview.
   if (applicationStatus === 'pending' && !interviewScheduled) {
@@ -173,7 +183,7 @@ const TeacherDashboard = () => {
     return (
       <div className="teacher-dashboard approved-status">
         <div className="dashboard-header">
-          <h1>Schedule Your Interview</h1>
+          <h1>Schedule Your In-Person Interview</h1>
           <button className="logout-button" onClick={handleLogoutClick}>
             <span className="logout-icon">🚪</span>
             Logout
@@ -182,19 +192,19 @@ const TeacherDashboard = () => {
         
         <div className="status-card approved-card">
           <h2>Congratulations! Your Application Has Been Approved</h2>
-          <p>The next step is to schedule an interview with our team.</p>
+          <p>The next step is to schedule an in-person interview with our team.</p>
           <button onClick={handleBookInterview} className="primary-button">
-            Book Interview
+            Book In-Person Interview
           </button>
           
           <div className="interview-tips">
-            <h3>Interview Tips</h3>
+            <h3>In-Person Interview Tips</h3>
             <ul>
               <li>Research our organization and values</li>
               <li>Prepare examples of your teaching experience</li>
               <li>Be ready to discuss your teaching philosophy</li>
               <li>Have questions prepared about the role</li>
-              <li>Dress professionally for the interview</li>
+              <li>Dress professionally for the in-person interview</li>
             </ul>
           </div>
         </div>
@@ -209,7 +219,7 @@ const TeacherDashboard = () => {
     return (
       <div className="teacher-dashboard">
         <div className="dashboard-header">
-          <h1>Interview Scheduled</h1>
+          <h1>In-Person Interview Scheduled</h1>
           <button className="logout-button" onClick={handleLogoutClick}>
             <span className="logout-icon">🚪</span>
             Logout
@@ -217,22 +227,19 @@ const TeacherDashboard = () => {
         </div>
         
         <div className="status-card">
-          <h2>Your Interview is Scheduled</h2>
+          <h2>Your In-Person Interview is Scheduled</h2>
           <p>Date: {teacher.interview_time ? new Date(teacher.interview_time).toLocaleDateString() : 'N/A'}</p>
           <p>Time: {teacher.interview_time ? new Date(teacher.interview_time).toLocaleTimeString() : 'N/A'}</p>
-          <p>You will receive a calendar invitation with interview details.</p>
-          <button onClick={handleMilestones} className="primary-button" style={{ marginTop: '1rem' }}>
-            Continue to Milestones
-          </button>
+          <p>You will receive a calendar invitation with the in-person interview details and location.</p>
           
           <div className="interview-tips">
-            <h3>Interview Tips</h3>
+            <h3>In-Person Interview Tips</h3>
             <ul>
               <li>Research our organization and values</li>
               <li>Prepare examples of your teaching experience</li>
               <li>Be ready to discuss your teaching philosophy</li>
               <li>Have questions prepared about the role</li>
-              <li>Dress professionally for the interview</li>
+              <li>Dress professionally for the in-person interview</li>
             </ul>
           </div>
         </div>
@@ -242,12 +249,12 @@ const TeacherDashboard = () => {
     );
   }
 
-  // Show milestones page for interview completed teachers
+  // Show modules page for interview completed teachers before milestones
   if (interviewCompleted && applicationStatus !== 'active') {
     return (
       <div className="teacher-dashboard">
         <div className="dashboard-header">
-          <h1>Complete Your Milestones</h1>
+          <h1>Start Your Modules</h1>
           <button className="logout-button" onClick={handleLogoutClick}>
             <span className="logout-icon">🚪</span>
             Logout
@@ -256,28 +263,19 @@ const TeacherDashboard = () => {
         
         <div className="status-card">
           <h2>Congratulations! Your Interview Was Successful</h2>
-          <p>The next step is to complete the following milestones to gain full access to the system.</p>
-        
-        <div className="milestone-progress">
-          <span className="current">Progress: {milestonesCompleted}/{totalMilestones} milestones completed</span>
-          <span className="total">{progressPercentage}%</span>
-        </div>
-        
-        <div className="progress-container">
-          <div className="progress-bar" style={{ width: `${progressPercentage}%` }}></div>
-        </div>
-        
-        <button onClick={handleMilestones} className="primary-button">
-          View Milestones
+          <p>The next step is to work through your teacher modules and pass the module quiz with at least 85% before milestones unlock.</p>
+
+        <button onClick={handleModules} className="primary-button">
+          Start Modules
         </button>
         
         <div className="interview-tips">
-          <h3>Next Steps</h3>
+          <h3>What The Modules Cover</h3>
           <ul>
-            <li>Complete all required training modules</li>
-            <li>Submit necessary documents for verification</li>
-            <li>Pass the subject knowledge assessment quiz</li>
-            <li>Complete your profile with all required information</li>
+            <li>Getting started with Educatta expectations and standards</li>
+            <li>Teaching the Educatta way across different lesson types</li>
+            <li>Official documents and profile preparation</li>
+            <li>A final handoff into milestones after the reading flow</li>
           </ul>
         </div>
       </div>
@@ -289,47 +287,107 @@ const TeacherDashboard = () => {
 
 // Show full dashboard for active teachers only
 if (applicationStatus === 'active') {
+  const todayLabel = new Date().toLocaleDateString(undefined, {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric'
+  });
+
+  const insightCards = [
+    {
+      title: 'Today',
+      value: todayLabel,
+      tone: 'tone-info'
+    },
+    {
+      title: 'Teaching Window',
+      value: 'Set your class priorities early',
+      tone: 'tone-neutral'
+    },
+    {
+      title: 'Focus',
+      value: 'Clarity, pace, feedback',
+      tone: 'tone-success'
+    }
+  ];
+
   return (
     <div className="teacher-dashboard">
+      <div className="dashboard-atmosphere" aria-hidden="true">
+        <span className="dashboard-orb dashboard-orb-one" />
+        <span className="dashboard-orb dashboard-orb-two" />
+      </div>
+
       <div className="dashboard-header">
-        <h1>Welcome, {teacher?.first_name}!</h1>
+        <div className="dashboard-header-copy">
+          <span className="dashboard-eyebrow">Teacher Workspace</span>
+          <h1>Welcome back, {teacher?.first_name}!</h1>
+          <p>
+            Your dashboard highlights your teaching-day overview.
+            Use the sidebar for navigation and keep this page as your control center.
+          </p>
+        </div>
         <button className="logout-button" onClick={handleLogoutClick}>
           <span className="logout-icon">🚪</span>
           Logout
         </button>
       </div>
-      
-      <div className="dashboard-cards">
-        <div className="card" onClick={() => navigate('/teacher/courses')}>
-          <h3>My Courses</h3>
-          <p>View and manage your courses</p>
-          <button>View Courses</button>
-        </div>
-        <div className="card" onClick={() => navigate('/teacher/students')}>
-          <h3>Students</h3>
-          <p>View your enrolled students</p>
-          <button>View Students</button>
-        </div>
-        <div className="card" onClick={() => navigate('/teacher/assignments')}>
-          <h3>Assignments</h3>
-          <p>Manage assignments and grading</p>
-          <button>View Assignments</button>
-        </div>
-        <div className="card" onClick={() => navigate('/teacher/schedule')}>
-          <h3>Schedule</h3>
-          <p>View your teaching schedule</p>
-          <button>View Schedule</button>
-        </div>
-        <div className="card" onClick={() => navigate('/teacher/resources')}>
-          <h3>Resources</h3>
-          <p>Access teaching resources</p>
-          <button>View Resources</button>
-        </div>
-        <div className="card" onClick={() => navigate('/teacher/reports')}>
-          <h3>Reports</h3>
-          <p>View performance reports</p>
-          <button>View Reports</button>
-        </div>
+
+      <div className="dashboard-overview-grid">
+        {insightCards.map((card) => (
+          <article key={card.title} className={`overview-card ${card.tone}`}>
+            <span>{card.title}</span>
+            <strong>{card.value}</strong>
+          </article>
+        ))}
+      </div>
+
+      <section className="dashboard-focus-board">
+        <article className="dashboard-focus-card dashboard-focus-main">
+          <span className="dashboard-focus-label">Teaching Focus</span>
+          <h2>Plan a strong session flow</h2>
+          <p>
+            Review today's classes, confirm assignment expectations, and align resources
+            before each lesson block.
+          </p>
+        </article>
+
+        <article className="dashboard-focus-card">
+          <span className="dashboard-focus-label">Classroom Rhythm</span>
+          <h3>Prep -> Teach -> Reflect</h3>
+          <p>
+            Keep your week predictable by preparing materials in advance and capturing
+            quick notes after every class.
+          </p>
+        </article>
+
+        <article className="dashboard-focus-card">
+          <span className="dashboard-focus-label">Teacher Note</span>
+          <h3>Consistency builds results</h3>
+          <p>
+            Small, consistent weekly improvements in planning and feedback create better
+            outcomes for students over the term.
+          </p>
+        </article>
+      </section>
+
+      <section className="dashboard-creative-strip">
+        <article>
+          <span>Teaching Flow</span>
+          <strong>Plan -> Deliver -> Review</strong>
+        </article>
+        <article>
+          <span>Classroom Pulse</span>
+          <strong>Keep lessons structured</strong>
+        </article>
+        <article>
+          <span>Weekly Mindset</span>
+          <strong>Prepare early, finish calm</strong>
+        </article>
+      </section>
+
+      <div className="dashboard-footnote">
+        Sidebar keeps all actions and pages. Dashboard now stays focused on your overall teaching pulse.
       </div>
 
       {renderLogoutModal()}

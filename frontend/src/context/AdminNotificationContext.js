@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { useAuth } from './AuthContext';
 import api from '../services/api';
-import toast from 'react-hot-toast';
 
 const AdminNotificationContext = createContext({ pendingCounts: null });
 
@@ -41,44 +40,7 @@ export const AdminNotificationProvider = ({ children }) => {
           teacherApplications: Number(nextStats.pendingTeacherApplications || 0),
         };
 
-        if (hasBootstrappedRef.current && previousPendingRef.current) {
-          const prev = previousPendingRef.current;
-
-          const newStudentInterviews = nextPending.studentInterviews - prev.studentInterviews;
-          if (newStudentInterviews > 0) {
-            toast.success(
-              `${newStudentInterviews} new student interview request${newStudentInterviews > 1 ? 's' : ''} pending review.`
-            );
-          }
-
-          const newTeacherInterviews = nextPending.teacherInterviews - prev.teacherInterviews;
-          if (newTeacherInterviews > 0) {
-            toast.success(
-              `${newTeacherInterviews} new teacher interview request${newTeacherInterviews > 1 ? 's' : ''} pending review.`
-            );
-          }
-
-          const newTeacherApplications = nextPending.teacherApplications - prev.teacherApplications;
-          if (newTeacherApplications > 0) {
-            toast.success(
-              `${newTeacherApplications} new teacher application${newTeacherApplications > 1 ? 's' : ''} pending review.`
-            );
-          }
-        } else {
-          // First load — show a summary if anything is already pending.
-          const parts = [];
-          if (nextPending.studentInterviews > 0)
-            parts.push(`${nextPending.studentInterviews} student interview${nextPending.studentInterviews > 1 ? 's' : ''}`);
-          if (nextPending.teacherInterviews > 0)
-            parts.push(`${nextPending.teacherInterviews} teacher interview${nextPending.teacherInterviews > 1 ? 's' : ''}`);
-          if (nextPending.teacherApplications > 0)
-            parts.push(`${nextPending.teacherApplications} teacher application${nextPending.teacherApplications > 1 ? 's' : ''}`);
-
-          if (parts.length > 0) {
-            toast(`${parts.join(', ')} pending review.`, { icon: '🔔', duration: 5000 });
-          }
-        }
-
+        // Keep polling counts in context only; notification UI is user-driven via the bell modal.
         previousPendingRef.current = nextPending;
         hasBootstrappedRef.current = true;
         setPendingCounts(nextPending);

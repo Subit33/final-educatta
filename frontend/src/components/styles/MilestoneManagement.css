@@ -259,6 +259,75 @@
   margin-top: 16px;
 }
 
+.milestone-document-card {
+  background:
+    radial-gradient(circle at top right, rgba(59, 130, 246, 0.08), transparent 34%),
+    linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+}
+
+.milestone-document-panel {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border-radius: 16px;
+  border: 1px solid rgba(191, 219, 254, 0.65);
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.milestone-document-status {
+  display: grid;
+  gap: 6px;
+}
+
+.milestone-document-status strong {
+  color: var(--admin-text);
+  font-size: 1.04rem;
+}
+
+.milestone-document-status p {
+  margin: 0;
+  color: var(--admin-text-muted);
+  line-height: 1.6;
+}
+
+.milestone-document-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.milestone-document-upload {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 1px dashed rgba(37, 99, 235, 0.45);
+  background: rgba(219, 234, 254, 0.4);
+  color: var(--admin-primary-dark);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.milestone-document-upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.milestone-document-remove-btn {
+  border-color: rgba(239, 68, 68, 0.26);
+  color: var(--admin-danger-text);
+  background: rgba(254, 242, 242, 0.94);
+}
+
+.milestone-document-remove-btn:hover {
+  background: rgba(254, 226, 226, 0.98);
+}
+
 .activity-preview-chip {
   background: rgba(79, 70, 229, 0.08);
   color: var(--admin-primary-dark);
@@ -307,6 +376,17 @@
   .milestone-summary-grid,
   .milestone-layout {
     grid-template-columns: 1fr;
+  }
+
+  .milestone-document-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .milestone-document-upload,
+  .milestone-document-actions .btn {
+    width: 100%;
+    justify-content: center;
   }
 }
 

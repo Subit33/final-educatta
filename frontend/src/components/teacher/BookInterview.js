@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import '../styles/TeacherBookInterview.css';
@@ -22,10 +23,27 @@ const PREP_STEPS = [
     description: 'Meet the team and discuss your teaching experience and strengths.'
   },
   {
-    title: 'Complete your milestones',
-    description: 'After approval, complete milestones to unlock full platform access.'
+    title: 'Read your modules',
+    description: 'After interview approval, complete your modules and pass the quiz before milestones unlock.'
   }
 ];
+
+const INTERVIEW_ACTION_REASONS = {
+  cancel: [
+    'Scheduling conflict',
+    'Personal emergency',
+    'Technical issue',
+    'Need more preparation time',
+    'Other'
+  ],
+  reschedule: [
+    'Unexpected work commitment',
+    'Internet/device issue',
+    'Health reason',
+    'Need a different time zone slot',
+    'Other'
+  ]
+};
 
 const BookInterview = () => {
   const [teacher, setTeacher] = useState(null);
@@ -35,10 +53,15 @@ const BookInterview = () => {
   const [autoSubmitting, setAutoSubmitting] = useState(false);
   const [calendlyScriptLoaded, setCalendlyScriptLoaded] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [showInterviewActionModal, setShowInterviewActionModal] = useState(false);
+  const [interviewActionType, setInterviewActionType] = useState('');
+  const [interviewActionReasonCategory, setInterviewActionReasonCategory] = useState('');
+  const [interviewActionCustomMessage, setInterviewActionCustomMessage] = useState('');
+  const [interviewActionSubmitting, setInterviewActionSubmitting] = useState(false);
   
   const calendlyContainerRef = useRef(null);
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user, logout, updateTeacherStatus } = useAuth();
 
   useEffect(() => {
     const fetchTeacherData = async () => {
@@ -97,22 +120,33 @@ const BookInterview = () => {
   }, []);
 
   const handleCalendlyEvent = (e) => {
-    // Enhanced event handling to work with iframe
-    if (e.origin === "https://calendly.com" && e.data.event && e.data.event.indexOf('calendly') === 0) {
-      console.log('Received Calendly event:', e.data);
-      
-      if (e.data.event === 'calendly.event_scheduled') {
-        console.log('Interview scheduled:', e.data.payload.event.uri);
-        setEventUri(e.data.payload.event.uri);
-        setBookingSuccess(true);
-      }
+    const origin = String(e?.origin || '').toLowerCase();
+    const isCalendlyOrigin = origin.includes('calendly.com') || origin.includes('calendly.eu');
+    const calendlyEvent = e?.data?.event;
+
+    if (!isCalendlyOrigin || typeof calendlyEvent !== 'string' || !calendlyEvent.startsWith('calendly.')) {
+      return;
+    }
+
+    console.log('Received Calendly event:', e.data);
+
+    if (calendlyEvent === 'calendly.event_scheduled') {
+      const scheduledEventUri =
+        e?.data?.payload?.event?.uri
+        || e?.data?.payload?.scheduled_event?.uri
+        || e?.data?.payload?.event_uri
+        || '';
+
+      console.log('Interview scheduled URI:', scheduledEventUri || '(missing in payload, backend fallback will be used)');
+      setEventUri(scheduledEventUri);
+      setBookingSuccess(true);
     }
   };
 
   // Effect to automatically submit when event is booked
   useEffect(() => {
     const autoSubmitBooking = async () => {
-      if (bookingSuccess && eventUri && !autoSubmitting) {
+      if (bookingSuccess && !autoSubmitting) {
         setAutoSubmitting(true);
         try {
           console.log('Submitting interview booking with URI:', eventUri);
@@ -133,6 +167,7 @@ const BookInterview = () => {
         } catch (err) {
           console.error('Error booking interview:', err);
           console.error('Error response:', err.response?.data);
+          toast.error(err.response?.data?.message || 'Failed to save your interview booking.');
           setBookingSuccess(false);
           setEventUri('');
           setAutoSubmitting(false);
@@ -158,6 +193,75 @@ const BookInterview = () => {
       navigate('/login');
     } finally {
       setShowLogoutModal(false);
+    }
+  };
+
+  const openInterviewActionModal = (action) => {
+    const normalizedAction = action === 'reschedule' ? 'reschedule' : 'cancel';
+    setInterviewActionType(normalizedAction);
+    setInterviewActionReasonCategory('');
+    setInterviewActionCustomMessage('');
+    setShowInterviewActionModal(true);
+  };
+
+  const closeInterviewActionModal = (forceClose = false) => {
+    if (interviewActionSubmitting && !forceClose) {
+      return;
+    }
+
+    setShowInterviewActionModal(false);
+    setInterviewActionType('');
+    setInterviewActionReasonCategory('');
+    setInterviewActionCustomMessage('');
+  };
+
+  const confirmInterviewAction = async () => {
+    if (!interviewActionType) {
+      return;
+    }
+
+    if (!interviewActionReasonCategory) {
+      toast.error(`Please select a ${interviewActionType} reason.`);
+      return;
+    }
+
+    if (interviewActionReasonCategory === 'Other' && !interviewActionCustomMessage.trim()) {
+      toast.error('Please describe your reason when selecting "Other".');
+      return;
+    }
+
+    const reason = interviewActionReasonCategory === 'Other'
+      ? interviewActionCustomMessage.trim()
+      : interviewActionCustomMessage.trim()
+        ? `${interviewActionReasonCategory}: ${interviewActionCustomMessage.trim()}`
+        : interviewActionReasonCategory;
+
+    try {
+      setInterviewActionSubmitting(true);
+      await api.post('/teachers/interview/cancel', {
+        action: interviewActionType,
+        reason
+      });
+
+      if (typeof updateTeacherStatus === 'function') {
+        updateTeacherStatus('approved');
+      }
+
+      const teacherResponse = await api.get('/teachers/me');
+      setTeacher(teacherResponse.data);
+
+      closeInterviewActionModal(true);
+
+      if (interviewActionType === 'cancel') {
+        toast.success('Your interview has been cancelled. You can schedule again anytime.');
+      } else {
+        toast.success('Your interview has been released. Please choose a new time slot below.');
+      }
+    } catch (error) {
+      console.error('Error updating interview booking:', error);
+      toast.error(error.response?.data?.message || 'Failed to update interview booking.');
+    } finally {
+      setInterviewActionSubmitting(false);
     }
   };
 
@@ -189,7 +293,7 @@ const BookInterview = () => {
           </div>
           <div className="book-interview-modal-badge">Teacher Portal</div>
           <h3>Ready to sign out?</h3>
-          <p>We will keep your milestones, interview progress, and account updates exactly where you left them.</p>
+          <p>We will keep your modules, milestones, interview progress, and account updates exactly where you left them.</p>
           <div className="book-interview-modal-note">
             <strong>Your progress is safe</strong>
             <span>You can come back later and continue without losing your place.</span>
@@ -206,6 +310,110 @@ const BookInterview = () => {
       </div>
     )
   );
+
+  const renderInterviewActionModal = () => {
+    if (!showInterviewActionModal || !interviewActionType) {
+      return null;
+    }
+
+    const isCancel = interviewActionType === 'cancel';
+    const actionLabel = isCancel ? 'Cancel Interview' : 'Reschedule Interview';
+    const reasons = INTERVIEW_ACTION_REASONS[interviewActionType] || [];
+    const confirmDisabled =
+      interviewActionSubmitting ||
+      !interviewActionReasonCategory ||
+      (interviewActionReasonCategory === 'Other' && !interviewActionCustomMessage.trim());
+
+    return (
+      <div className="book-interview-modal-backdrop" onClick={closeInterviewActionModal}>
+        <div className="book-interview-modal interview-action-modal" onClick={(event) => event.stopPropagation()}>
+          <button
+            type="button"
+            className="book-interview-modal-close"
+            onClick={closeInterviewActionModal}
+            aria-label="Close interview action modal"
+            disabled={interviewActionSubmitting}
+          >
+            ×
+          </button>
+
+          <div className="book-interview-modal-icon-shell">
+            <span className="book-interview-modal-icon">{isCancel ? '!' : '↺'}</span>
+          </div>
+          <div className="book-interview-modal-badge">Interview request</div>
+          <h3>{actionLabel}</h3>
+          <p>
+            {isCancel
+              ? 'Let us know why you need to cancel this interview. You can book a new slot anytime.'
+              : 'Tell us why you need another slot. Once confirmed, your current booking will be released.'}
+          </p>
+
+          <div className="interview-action-modal-warning">
+            <strong>{isCancel ? 'Important' : 'Heads up'}</strong>
+            <span>
+              {isCancel
+                ? 'Your current slot will be cancelled immediately after confirmation.'
+                : 'Your current slot will be removed so you can pick a new one below.'}
+            </span>
+          </div>
+
+          <div className="interview-action-form-group">
+            <label htmlFor="interviewActionReason">Reason category</label>
+            <select
+              id="interviewActionReason"
+              value={interviewActionReasonCategory}
+              onChange={(event) => setInterviewActionReasonCategory(event.target.value)}
+              disabled={interviewActionSubmitting}
+            >
+              <option value="">Select a reason</option>
+              {reasons.map((reasonOption) => (
+                <option key={reasonOption} value={reasonOption}>
+                  {reasonOption}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="interview-action-form-group">
+            <label htmlFor="interviewActionMessage">
+              Additional message {interviewActionReasonCategory === 'Other' ? '(Required)' : '(Optional)'}
+            </label>
+            <textarea
+              id="interviewActionMessage"
+              rows={4}
+              placeholder={
+                interviewActionReasonCategory === 'Other'
+                  ? 'Please provide the reason for your request'
+                  : 'Add any scheduling details that can help the team'
+              }
+              value={interviewActionCustomMessage}
+              onChange={(event) => setInterviewActionCustomMessage(event.target.value)}
+              disabled={interviewActionSubmitting}
+            />
+          </div>
+
+          <div className="book-interview-modal-actions interview-action-modal-actions">
+            <button
+              type="button"
+              className="book-interview-modal-btn secondary"
+              onClick={closeInterviewActionModal}
+              disabled={interviewActionSubmitting}
+            >
+              Keep current slot
+            </button>
+            <button
+              type="button"
+              className={`book-interview-modal-btn ${isCancel ? 'danger' : 'primary'}`}
+              onClick={confirmInterviewAction}
+              disabled={confirmDisabled}
+            >
+              {interviewActionSubmitting ? 'Submitting...' : actionLabel}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   if (fetchingTeacher) {
     return (
@@ -356,6 +564,26 @@ const BookInterview = () => {
                   <span>Status</span>
                   <strong className="status-badge scheduled">Scheduled</strong>
                 </div>
+
+                <div className="teacher-success-row" style={{ display: 'block' }}>
+                  <span style={{ display: 'block', marginBottom: '8px' }}>Need to make a change?</span>
+                  <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => openInterviewActionModal('reschedule')}
+                    >
+                      Reschedule
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-error"
+                      onClick={() => openInterviewActionModal('cancel')}
+                    >
+                      Cancel Interview
+                    </button>
+                  </div>
+                </div>
               </div>
 
             </div>
@@ -366,13 +594,14 @@ const BookInterview = () => {
                 <ul>
                   <li>Join 5 minutes early and test your mic/camera.</li>
                   <li>Keep examples of your teaching work ready.</li>
-                  <li>Prepare a few questions about learner support and milestones.</li>
+                  <li>Prepare a few questions about learner support, onboarding, and teaching expectations.</li>
                 </ul>
               </div>
             </aside>
           </section>
 
           {renderLogoutModal()}
+          {renderInterviewActionModal()}
         </div>
       </div>
     );
@@ -408,7 +637,7 @@ const BookInterview = () => {
             </div>
             <div className="book-interview-summary-stat">
               <span>Next step</span>
-              <strong>Complete milestones after approval</strong>
+              <strong>Modules, then quiz, then milestones</strong>
             </div>
             <div className="book-interview-summary-stat">
               <span>Format</span>
@@ -437,7 +666,7 @@ const BookInterview = () => {
                 </div>
                 <div className="book-interview-highlight">
                   <strong>Clear onboarding path</strong>
-                  <span>Approved candidates move directly into milestone completion.</span>
+                  <span>Approved candidates move into modules, then pass the quiz before milestones.</span>
                 </div>
               </div>
             </div>
@@ -514,7 +743,7 @@ const BookInterview = () => {
               <ul>
                 <li>Your booking is submitted automatically once the slot is confirmed.</li>
                 <li>Join with the same email used for your Educatta account.</li>
-                <li>After interview approval, your milestone journey will be unlocked.</li>
+                <li>After interview approval, your modules and quiz unlock before milestones.</li>
               </ul>
             </div>
           </aside>

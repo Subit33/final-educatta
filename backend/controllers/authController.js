@@ -5,10 +5,11 @@ const db = require('../config/db');
 const { generateToken } = require('../config/auth');
 const {
   sendPasswordResetOtpEmail,
-  sendTeacherInterviewInviteEmail,
+  sendTeacherApplicationReceivedEmail,
   isMailConfigured
 } = require('../services/email');
 const { getUserPermissionKeys } = require('../services/rbac');
+const { createInAppNotification } = require('../services/notificationService');
 
 const PASSWORD_RESET_EXPIRY = '30m';
 const OTP_EXPIRY_MINUTES = 10;
@@ -189,16 +190,33 @@ const register = async (req, res) => {
       ]);
 
       try {
-        const emailResult = await sendTeacherInterviewInviteEmail({
+        const emailResult = await sendTeacherApplicationReceivedEmail({
           to: newUser.email,
           firstName: newUser.first_name
         });
 
         if (!emailResult.sent) {
-          console.warn(`Teacher invite email not sent for ${newUser.email}: ${emailResult.reason}`);
+          console.warn(`Teacher application received email not sent for ${newUser.email}: ${emailResult.reason}`);
         }
       } catch (emailError) {
-        console.warn(`Failed to send teacher invite email for ${newUser.email}:`, emailError.message);
+        console.warn(`Failed to send teacher application received email for ${newUser.email}:`, emailError.message);
+      }
+
+      // Notify all admins about the new teacher application
+      try {
+        const adminUsers = await db.query(
+          `SELECT id FROM public.users WHERE role = 'admin' AND status = 'active'`
+        );
+        await Promise.all(adminUsers.rows.map(admin =>
+          createInAppNotification({
+            userId: admin.id,
+            title: 'New teacher application',
+            message: `${newUser.first_name} ${newUser.last_name} has submitted a tutor application and is pending review.`,
+            type: 'info'
+          })
+        ));
+      } catch (notifError) {
+        console.warn(`Failed to send admin notifications for new teacher ${newUser.email}:`, notifError.message);
       }
     }
     
@@ -236,11 +254,37 @@ const login = async (req, res) => {
     }
     
     const user = result.rows[0];
+
+    if (user.status && user.status !== 'active') {
+      return res.status(403).json({
+        message: 'Your account has been deactivated. Please contact support for assistance.'
+      });
+    }
     
     // Check password
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(400).json({ message: 'Invalid credentials' });
+    }
+
+    if (user.role === 'teacher') {
+      const teacherStatusResult = await db.query(
+        `
+          SELECT application_status
+          FROM public.teachers
+          WHERE user_id = $1
+          ORDER BY id DESC
+          LIMIT 1
+        `,
+        [user.id]
+      );
+
+      const teacherStatus = teacherStatusResult.rows[0]?.application_status;
+      if (teacherStatus === 'rejected') {
+        return res.status(403).json({
+          message: 'Your teacher application was not approved. Login is disabled for this account.'
+        });
+      }
     }
     
     // Generate token

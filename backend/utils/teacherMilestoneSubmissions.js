@@ -150,9 +150,61 @@ const saveTfnSubmission = async ({
   return result.rows[0] || null;
 };
 
+const saveEmploymentContractSubmission = async ({
+  teacherId,
+  milestoneId,
+  activityId,
+  signerName,
+  signatureMode,
+  typedSignature,
+  drawnSignatureDataUrl,
+  acknowledged,
+  scrolledToEnd,
+  signedAt
+}) => {
+  await ensureTeacherMilestoneSubmissionsTable();
+
+  const result = await db.query(
+    `
+      INSERT INTO public.teacher_milestone_submissions (
+        teacher_id,
+        milestone_id,
+        activity_id,
+        submission_type,
+        response_data,
+        updated_at
+      )
+      VALUES ($1, $2, $3, 'employment_contract', $4::jsonb, NOW())
+      ON CONFLICT (teacher_id, milestone_id, activity_id)
+      DO UPDATE SET
+        response_data = EXCLUDED.response_data,
+        submission_type = EXCLUDED.submission_type,
+        updated_at = NOW()
+      RETURNING *
+    `,
+    [
+      teacherId,
+      milestoneId,
+      activityId,
+      JSON.stringify({
+        signerName,
+        signatureMode,
+        typedSignature,
+        drawnSignatureDataUrl,
+        acknowledged: Boolean(acknowledged),
+        scrolledToEnd: Boolean(scrolledToEnd),
+        signedAt
+      })
+    ]
+  );
+
+  return result.rows[0] || null;
+};
+
 module.exports = {
   ensureTeacherMilestoneSubmissionsTable,
   saveWwccSubmission,
   saveAtarSubmission,
-  saveTfnSubmission
+  saveTfnSubmission,
+  saveEmploymentContractSubmission
 };

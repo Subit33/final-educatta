@@ -485,6 +485,73 @@
   flex-wrap: wrap;
 }
 
+.settings-list-builder,
+.settings-question-builder,
+.settings-section-builder,
+.settings-page-builder,
+.settings-option-list {
+  display: grid;
+  gap: 12px;
+}
+
+.settings-list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.settings-question-card,
+.settings-section-card,
+.settings-page-card {
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  border-radius: var(--admin-radius-md);
+  background: #ffffff;
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.settings-question-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.settings-question-head strong {
+  color: var(--admin-text);
+  font-size: 0.95rem;
+}
+
+.settings-question-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.settings-correct-index {
+  display: grid;
+  gap: 6px;
+  min-width: 150px;
+}
+
+.settings-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.settings-section-card label,
+.settings-question-card label,
+.settings-page-card label {
+  color: var(--admin-text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
 .notification-message {
   position: fixed;
   top: 24px;
@@ -581,6 +648,14 @@
     width: 100%;
   }
 
+  .settings-list-row {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-two-col {
+    grid-template-columns: 1fr;
+  }
+
   .settings-actions-controls .btn {
     flex: 1;
   }
@@ -612,6 +687,85 @@
   }
 
   .settings-hero-actions .btn,
+
+  /* ── Onboarding toolbar ─────────────────────────────────────── */
+  .settings-onboarding-toolbar {
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  /* ── Builder toolbar (import/export) ────────────────────────── */
+  .settings-builder-toolbar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+
+  .btn-sm {
+    padding: 6px 12px;
+    font-size: 0.8rem;
+  }
+
+  .settings-import-label {
+    cursor: pointer;
+  }
+
+  /* ── Reorder buttons ─────────────────────────────────────────── */
+  .settings-reorder-btns {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .settings-icon-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: 1px solid rgba(226, 232, 240, 0.95);
+    border-radius: 6px;
+    background: #f8fafc;
+    color: var(--admin-text-muted);
+    cursor: pointer;
+    font-size: 0.85rem;
+    line-height: 1;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+
+  .settings-icon-btn:hover:not(:disabled) {
+    background: var(--admin-primary);
+    color: #ffffff;
+    border-color: var(--admin-primary);
+  }
+
+  .settings-icon-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  /* Update list-row to 3-col when reorder is present */
+  .settings-list-row:has(.settings-reorder-btns) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  /* ── Card actions (reorder + remove grouped) ─────────────────── */
+  .settings-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  @media (max-width: 820px) {
+    .settings-builder-toolbar {
+      flex-direction: column;
+    }
+  }
   .settings-actions-controls .btn {
     width: 100%;
   }

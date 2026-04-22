@@ -36,14 +36,20 @@ const FIXED_TEACHER_MILESTONES = [
     activities: [
       {
         id: 'employment-contract-read-1',
-        type: 'task',
+        type: 'employment_contract',
         title: 'Employment Contract',
         prompt: 'Please read the employment contract carefully. You must scroll to the bottom before you can acknowledge it.',
         helperText: 'Review the contract in full, then confirm that you have read and accepted it.',
         required: true,
         requiresScrollToEnd: true,
         scrollContent: `EDUCATTA EMPLOYMENT CONTRACT\n\n1. Engagement\nThis contract outlines the terms of your engagement with Educatta as a tutor.\n\n2. Role Responsibilities\nYou are expected to deliver tutoring services professionally, prepare adequately for sessions, and follow Educatta policies and procedures.\n\n3. Availability and Scheduling\nYou agree to maintain accurate availability and communicate promptly regarding scheduling changes or conflicts.\n\n4. Conduct and Professional Standards\nYou must uphold a professional standard of behaviour with students, parents, guardians, and Educatta staff at all times.\n\n5. Child Safety and Compliance\nYou must maintain all required compliance documentation and follow child safety obligations throughout your engagement.\n\n6. Confidentiality\nYou must keep confidential all student, family, and company information obtained through your work with Educatta.\n\n7. Payment and Administration\nYou are responsible for providing accurate information required for payroll, taxation, and onboarding administration.\n\n8. Policies and Procedures\nYou agree to comply with Educatta policies, operational guidelines, and any reasonable updates communicated to you.\n\n9. Termination\nEducatta may suspend or terminate engagement where there is non-compliance, misconduct, or other legitimate operational or legal reasons.\n\n10. Acknowledgement\nBy checking the acknowledgement box, you confirm that you have read, understood, and accepted this employment contract.`,
-        checkboxLabel: 'I have read and accepted the employment contract'
+        checkboxLabel: 'I have read and accepted the employment contract',
+        signatureNameLabel: 'Full legal name',
+        signatureModeLabel: 'Choose signature method',
+        typedSignatureLabel: 'Type your signature',
+        drawnSignatureLabel: 'Draw your signature',
+        clearSignatureLabel: 'Clear signature',
+        downloadLabel: 'Download signed contract'
       }
     ]
   },

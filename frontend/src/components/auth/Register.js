@@ -411,6 +411,15 @@ const Register = () => {
     });
   };
 
+  const handleSubjectToggle = (subject) => {
+    setFormData(prev => {
+      const subjects = prev.teaching_subjects.includes(subject)
+        ? prev.teaching_subjects.filter(s => s !== subject)
+        : [...prev.teaching_subjects, subject];
+      return { ...prev, teaching_subjects: subjects };
+    });
+  };
+
   const isTeacherLastStep = teacherStep === TEACHER_STEPS.length - 1;
   const isTeacherStepComplete = !validateTeacherStep(teacherStep);
 
@@ -872,30 +881,23 @@ const Register = () => {
 
                   <div className="form-group">
                     <label>What subjects would you like to teach?</label>
-                    <div className="checkbox-grid">
+                    <div className="day-picker">
                       {TEACHING_SUBJECTS.map(subject => (
-                        <label
+                        <button
                           key={subject}
-                          className={`checkbox-option${formData.teaching_subjects.includes(subject) ? ' selected' : ''}`}
+                          type="button"
+                          className={`day-pill subject-pill${formData.teaching_subjects.includes(subject) ? ' selected' : ''}`}
+                          onClick={() => handleSubjectToggle(subject)}
                         >
-                          <input
-                            type="checkbox"
-                            value={subject}
-                            checked={formData.teaching_subjects.includes(subject)}
-                            onChange={(e) => {
-                              const { value, checked } = e.target;
-                              setFormData(prev => ({
-                                ...prev,
-                                teaching_subjects: checked
-                                  ? [...prev.teaching_subjects, value]
-                                  : prev.teaching_subjects.filter(s => s !== value)
-                              }));
-                            }}
-                          />
-                          <span>{subject}</span>
-                        </label>
+                          {subject}
+                        </button>
                       ))}
                     </div>
+                    {formData.teaching_subjects.length > 0 && (
+                      <p className="day-picker-summary">
+                        {formData.teaching_subjects.join(', ')}
+                      </p>
+                    )}
                   </div>
 
                   <div className="form-group">

@@ -11,7 +11,9 @@ const DEFAULT_SYSTEM_SETTINGS = {
     contact_email: 'admin@educatta.com',
     timezone: 'UTC',
     date_format: 'DD/MM/YYYY',
-    time_format: '24h'
+    time_format: '24h',
+    wwcc_document_url: '',
+    wwcc_document_name: ''
   },
   notifications: {
     email_notifications: 'true',
@@ -33,6 +35,31 @@ const DEFAULT_SYSTEM_SETTINGS = {
     primary_color: '#4f46e5',
     sidebar_collapsed: 'false',
     compact_mode: 'false'
+  },
+  onboarding: {
+    module_timer_seconds: '60',
+    module_default_video_url: 'https://www.w3schools.com/html/mov_bbb.mp4',
+    module_warning_title: 'Before you begin',
+    module_warning_lead: 'The module quiz decides whether your onboarding can continue.',
+    module_warning_note: 'Take your time with each page. Every quiz question is based on the content in these modules.',
+    module_warning_rules_json: '[\n  "Pass mark: You must score 85% or above.",\n  "Attempt limit: You have a maximum of 3 attempts.",\n  "If all attempts are failed: Your application is permanently denied and your account is locked."\n]',
+    modules_sections_json: '',
+    quiz_pass_mark: '85',
+    quiz_max_attempts: '3',
+    quiz_page_eyebrow: 'Final onboarding step',
+    quiz_page_title: 'Module Knowledge Quiz',
+    quiz_rule_pass_title: 'Pass mark is {passMark}%',
+    quiz_rule_pass_body: 'Score {passMark}% or above to continue your onboarding and unlock the milestones stage.',
+    quiz_rule_attempt_title: '{attemptsLeft} attempt(s) remaining',
+    quiz_rule_attempt_body: 'You are allowed a maximum of {maxAttempts} attempts total. You have used {attemptsUsed} so far.',
+    quiz_rule_lock_title: 'Failure means your application is permanently denied',
+    quiz_rule_lock_body: 'If all {maxAttempts} attempts are failed, your account will be locked with no appeal. Take your time — the quiz is based entirely on the modules you just read.',
+    quiz_final_warning_text: 'This is your final attempt. If you do not pass with {passMark}%, your application will be permanently denied. Take your time.',
+    quiz_questions_label: '{totalQuestions} questions — answer all before submitting',
+    quiz_questions_json: '',
+    lockout_email_subject: '',
+    lockout_email_html: '',
+    lockout_email_text: ''
   }
 };
 
@@ -77,6 +104,14 @@ const TAB_CONFIG = [
     description: 'Theme tone, accent color, and interface density.',
     title: 'Appearance Settings',
     accent: 'var(--admin-info)'
+  },
+  {
+    key: 'onboarding',
+    label: 'Onboarding',
+    icon: '🧭',
+    description: 'Teacher modules, quiz logic, and lockout messaging.',
+    title: 'Onboarding Configuration',
+    accent: 'var(--admin-primary-dark)'
   },
   {
     key: 'preferences',
@@ -135,6 +170,93 @@ const mergePreferences = (defaults, incoming = {}) => {
 };
 
 const isEnabled = (value) => String(value) === 'true';
+
+const parseJsonArray = (rawValue, fallback = []) => {
+  if (!rawValue || !String(rawValue).trim()) {
+    return fallback;
+  }
+
+  try {
+    const parsed = JSON.parse(String(rawValue));
+    return Array.isArray(parsed) ? parsed : fallback;
+  } catch (_error) {
+    return fallback;
+  }
+};
+
+const toPrettyJson = (value) => JSON.stringify(value, null, 2);
+
+const moveItem = (array, index, direction) => {
+  const next = [...array];
+  const target = direction === 'up' ? index - 1 : index + 1;
+  if (target < 0 || target >= next.length) return next;
+  [next[index], next[target]] = [next[target], next[index]];
+  return next;
+};
+
+const downloadJson = (filename, data) => {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+};
+
+const normalizeQuizQuestions = (rawValue) => {
+  const fallbackQuestions = [
+    {
+      id: 'q1',
+      prompt: 'Sample question',
+      options: ['Option A', 'Option B', 'Option C', 'Option D'],
+      correctIndex: 0
+    }
+  ];
+
+  const parsed = parseJsonArray(rawValue, []);
+  if (!parsed.length) {
+    return fallbackQuestions;
+  }
+
+  const normalized = parsed
+    .map((question, index) => {
+      const options = Array.isArray(question?.options)
+        ? question.options.map((option) => String(option || ''))
+        : ['Option A', 'Option B'];
+      const correctIndex = Number(question?.correctIndex);
+
+      return {
+        id: String(question?.id || `q${index + 1}`),
+        prompt: String(question?.prompt || ''),
+        options: options.length >= 2 ? options : ['Option A', 'Option B'],
+        correctIndex: Number.isInteger(correctIndex) ? correctIndex : 0
+      };
+    })
+    .filter(Boolean);
+
+  return normalized.length ? normalized : fallbackQuestions;
+};
+
+const normalizeModuleSections = (rawValue) => {
+  const parsed = parseJsonArray(rawValue, []);
+  if (!parsed.length) {
+    return [];
+  }
+
+  return parsed.map((section) => ({
+    title: String(section?.title || ''),
+    description: String(section?.description || ''),
+    icon: String(section?.icon || 'fa-solid fa-book-open'),
+    accent: String(section?.accent || 'sky'),
+    pages: (Array.isArray(section?.pages) ? section.pages : []).map((page) => ({
+      title: String(page?.title || ''),
+      videoUrl: String(page?.videoUrl || ''),
+      paragraphs: Array.isArray(page?.paragraphs) ? page.paragraphs.map((item) => String(item || '')) : [],
+      highlights: Array.isArray(page?.highlights) ? page.highlights.map((item) => String(item || '')) : []
+    }))
+  }));
+};
 
 const Settings = () => {
   const { refreshSettings } = useSiteSettings();
@@ -219,6 +341,165 @@ const Settings = () => {
     [activeTab]
   );
 
+  const warningRules = useMemo(
+    () => parseJsonArray(systemSettings.onboarding.module_warning_rules_json, []),
+    [systemSettings.onboarding.module_warning_rules_json]
+  );
+
+  const quizQuestions = useMemo(
+    () => normalizeQuizQuestions(systemSettings.onboarding.quiz_questions_json),
+    [systemSettings.onboarding.quiz_questions_json]
+  );
+
+  const moduleSections = useMemo(
+    () => normalizeModuleSections(systemSettings.onboarding.modules_sections_json),
+    [systemSettings.onboarding.modules_sections_json]
+  );
+
+  const setOnboardingJson = (key, nextValue) => {
+    handleSystemSettingChange('onboarding', key, toPrettyJson(nextValue));
+  };
+
+  const updateWarningRule = (index, value) => {
+    const nextRules = [...warningRules];
+    nextRules[index] = value;
+    setOnboardingJson('module_warning_rules_json', nextRules);
+  };
+
+  const addWarningRule = () => {
+    setOnboardingJson('module_warning_rules_json', [...warningRules, 'New rule']);
+  };
+
+  const removeWarningRule = (index) => {
+    const nextRules = warningRules.filter((_, currentIndex) => currentIndex !== index);
+    setOnboardingJson('module_warning_rules_json', nextRules);
+  };
+
+  const updateQuizQuestion = (index, updater) => {
+    const nextQuestions = [...quizQuestions];
+    nextQuestions[index] = updater(nextQuestions[index]);
+    setOnboardingJson('quiz_questions_json', nextQuestions);
+  };
+
+  const addQuizQuestion = () => {
+    const nextQuestions = [
+      ...quizQuestions,
+      {
+        id: `q${quizQuestions.length + 1}`,
+        prompt: '',
+        options: ['Option A', 'Option B'],
+        correctIndex: 0
+      }
+    ];
+    setOnboardingJson('quiz_questions_json', nextQuestions);
+  };
+
+  const removeQuizQuestion = (index) => {
+    const nextQuestions = quizQuestions.filter((_, currentIndex) => currentIndex !== index);
+    setOnboardingJson('quiz_questions_json', nextQuestions);
+  };
+
+  const addQuizOption = (questionIndex) => {
+    updateQuizQuestion(questionIndex, (question) => ({
+      ...question,
+      options: [...question.options, `Option ${String.fromCharCode(65 + question.options.length)}`]
+    }));
+  };
+
+  const removeQuizOption = (questionIndex, optionIndex) => {
+    updateQuizQuestion(questionIndex, (question) => {
+      const nextOptions = question.options.filter((_, currentIndex) => currentIndex !== optionIndex);
+      const nextCorrect = question.correctIndex >= nextOptions.length ? Math.max(0, nextOptions.length - 1) : question.correctIndex;
+      return {
+        ...question,
+        options: nextOptions.length >= 2 ? nextOptions : ['Option A', 'Option B'],
+        correctIndex: nextCorrect
+      };
+    });
+  };
+
+  const updateModuleSection = (sectionIndex, updater) => {
+    const nextSections = [...moduleSections];
+    nextSections[sectionIndex] = updater(nextSections[sectionIndex]);
+    setOnboardingJson('modules_sections_json', nextSections);
+  };
+
+  const addModuleSection = () => {
+    const nextSections = [
+      ...moduleSections,
+      {
+        title: '',
+        description: '',
+        icon: 'fa-solid fa-book-open',
+        accent: 'sky',
+        pages: []
+      }
+    ];
+    setOnboardingJson('modules_sections_json', nextSections);
+  };
+
+  const removeModuleSection = (sectionIndex) => {
+    const nextSections = moduleSections.filter((_, currentIndex) => currentIndex !== sectionIndex);
+    setOnboardingJson('modules_sections_json', nextSections);
+  };
+
+  const addModulePage = (sectionIndex) => {
+    updateModuleSection(sectionIndex, (section) => ({
+      ...section,
+      pages: [
+        ...section.pages,
+        {
+          title: '',
+          videoUrl: '',
+          paragraphs: [''],
+          highlights: ['']
+        }
+      ]
+    }));
+  };
+
+  const removeModulePage = (sectionIndex, pageIndex) => {
+    updateModuleSection(sectionIndex, (section) => ({
+      ...section,
+      pages: section.pages.filter((_, currentIndex) => currentIndex !== pageIndex)
+    }));
+  };
+
+  const moveWarningRule = (index, direction) => {
+    setOnboardingJson('module_warning_rules_json', moveItem(warningRules, index, direction));
+  };
+
+  const moveQuizQuestion = (index, direction) => {
+    setOnboardingJson('quiz_questions_json', moveItem(quizQuestions, index, direction));
+  };
+
+  const moveModuleSection = (index, direction) => {
+    setOnboardingJson('modules_sections_json', moveItem(moduleSections, index, direction));
+  };
+
+  const moveModulePage = (sectionIndex, pageIndex, direction) => {
+    updateModuleSection(sectionIndex, (section) => ({
+      ...section,
+      pages: moveItem(section.pages, pageIndex, direction)
+    }));
+  };
+
+  const importJsonFile = (event, onSuccess) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const parsed = JSON.parse(e.target.result);
+        onSuccess(parsed);
+      } catch (_err) {
+        toast.error('Invalid JSON file. Please check the file and try again.');
+      }
+    };
+    reader.readAsText(file);
+    event.target.value = '';
+  };
+
   const handleResetCurrent = () => {
     if (isPreferencesTab) {
       setUserPreferences(initialUserPreferences);
@@ -231,6 +512,41 @@ const Settings = () => {
   };
 
   const saveSystemSettings = async () => {
+    if (activeTab === 'onboarding') {
+      const rulesRaw = systemSettings.onboarding.module_warning_rules_json;
+      const sectionsRaw = systemSettings.onboarding.modules_sections_json;
+      const questionsRaw = systemSettings.onboarding.quiz_questions_json;
+
+      try {
+        if (rulesRaw && rulesRaw.trim()) {
+          const rulesParsed = JSON.parse(rulesRaw);
+          if (!Array.isArray(rulesParsed)) {
+            toast.error('Warning rules must be a JSON array of strings.');
+            return;
+          }
+        }
+
+        if (sectionsRaw && sectionsRaw.trim()) {
+          const sectionsParsed = JSON.parse(sectionsRaw);
+          if (!Array.isArray(sectionsParsed)) {
+            toast.error('Module sections must be a JSON array.');
+            return;
+          }
+        }
+
+        if (questionsRaw && questionsRaw.trim()) {
+          const questionsParsed = JSON.parse(questionsRaw);
+          if (!Array.isArray(questionsParsed)) {
+            toast.error('Quiz questions must be a JSON array.');
+            return;
+          }
+        }
+      } catch (_error) {
+        toast.error('Invalid JSON in onboarding fields. Please fix and save again.');
+        return;
+      }
+    }
+
     setSaving(true);
     try {
       await api.put('/admin/settings', { settings: systemSettings });
@@ -411,6 +727,7 @@ const Settings = () => {
           { value: '24h', label: '24-hour' }
         ]
       })}
+
     </div>
   );
 
@@ -638,6 +955,559 @@ const Settings = () => {
     </div>
   );
 
+  const renderOnboardingSettings = () => (
+    <div className="settings-panel-grid">
+        {renderTextInput({
+          id: 'module_timer_seconds',
+          label: 'Module Timer Seconds',
+          type: 'number',
+          min: '1',
+          max: '600',
+          hint: 'Required timer per module page before Next is unlocked.',
+          value: systemSettings.onboarding.module_timer_seconds,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'module_timer_seconds', value)
+        })}
+        {renderTextInput({
+          id: 'module_default_video_url',
+          label: 'Default Module Video URL',
+          hint: 'Fallback video URL when a module page has no video configured.',
+          value: systemSettings.onboarding.module_default_video_url,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'module_default_video_url', value)
+        })}
+        {renderTextInput({
+          id: 'quiz_pass_mark',
+          label: 'Quiz Pass Mark (%)',
+          type: 'number',
+          min: '1',
+          max: '100',
+          hint: 'Minimum score required to pass the module quiz.',
+          value: systemSettings.onboarding.quiz_pass_mark,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'quiz_pass_mark', value)
+        })}
+        {renderTextInput({
+          id: 'quiz_max_attempts',
+          label: 'Quiz Max Attempts',
+          type: 'number',
+          min: '1',
+          max: '10',
+          hint: 'Maximum allowed attempts before account lockout.',
+          value: systemSettings.onboarding.quiz_max_attempts,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'quiz_max_attempts', value)
+        })}
+        {renderTextInput({
+          id: 'quiz_page_eyebrow',
+          label: 'Quiz Page Eyebrow',
+          hint: 'Small label above the quiz page heading.',
+          value: systemSettings.onboarding.quiz_page_eyebrow,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'quiz_page_eyebrow', value)
+        })}
+        {renderTextInput({
+          id: 'quiz_page_title',
+          label: 'Quiz Page Title',
+          hint: 'Main heading shown on the teacher quiz page.',
+          value: systemSettings.onboarding.quiz_page_title,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'quiz_page_title', value)
+        })}
+        {renderTextInput({
+          id: 'quiz_rule_pass_title',
+          label: 'Quiz Rule: Pass Title',
+          hint: 'Supports {passMark}.',
+          value: systemSettings.onboarding.quiz_rule_pass_title,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'quiz_rule_pass_title', value)
+        })}
+        {renderTextArea({
+          id: 'quiz_rule_pass_body',
+          label: 'Quiz Rule: Pass Body',
+          hint: 'Supports {passMark}.',
+          value: systemSettings.onboarding.quiz_rule_pass_body,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'quiz_rule_pass_body', value),
+          rows: 2
+        })}
+        {renderTextInput({
+          id: 'quiz_rule_attempt_title',
+          label: 'Quiz Rule: Attempts Title',
+          hint: 'Supports {attemptsLeft}, {maxAttempts}, {attemptsUsed}.',
+          value: systemSettings.onboarding.quiz_rule_attempt_title,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'quiz_rule_attempt_title', value)
+        })}
+        {renderTextArea({
+          id: 'quiz_rule_attempt_body',
+          label: 'Quiz Rule: Attempts Body',
+          hint: 'Supports {attemptsLeft}, {maxAttempts}, {attemptsUsed}.',
+          value: systemSettings.onboarding.quiz_rule_attempt_body,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'quiz_rule_attempt_body', value),
+          rows: 2
+        })}
+        {renderTextInput({
+          id: 'quiz_rule_lock_title',
+          label: 'Quiz Rule: Lock Title',
+          hint: 'Supports {maxAttempts}.',
+          value: systemSettings.onboarding.quiz_rule_lock_title,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'quiz_rule_lock_title', value)
+        })}
+        {renderTextArea({
+          id: 'quiz_rule_lock_body',
+          label: 'Quiz Rule: Lock Body',
+          hint: 'Supports {maxAttempts}.',
+          value: systemSettings.onboarding.quiz_rule_lock_body,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'quiz_rule_lock_body', value),
+          rows: 2
+        })}
+        {renderTextArea({
+          id: 'quiz_final_warning_text',
+          label: 'Quiz Final Attempt Warning Text',
+          hint: 'Shown when only one attempt remains. Supports {passMark}.',
+          value: systemSettings.onboarding.quiz_final_warning_text,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'quiz_final_warning_text', value),
+          rows: 2
+        })}
+        {renderTextInput({
+          id: 'quiz_questions_label',
+          label: 'Quiz Questions Label',
+          hint: 'Supports {totalQuestions}.',
+          value: systemSettings.onboarding.quiz_questions_label,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'quiz_questions_label', value)
+        })}
+        {renderTextInput({
+          id: 'module_warning_title',
+          label: 'Module Warning Title',
+          hint: 'Primary heading shown in the modules warning panel.',
+          value: systemSettings.onboarding.module_warning_title,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'module_warning_title', value)
+        })}
+        {renderTextArea({
+          id: 'module_warning_lead',
+          label: 'Module Warning Lead',
+          hint: 'Short intro sentence in the warning panel.',
+          value: systemSettings.onboarding.module_warning_lead,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'module_warning_lead', value),
+          rows: 2
+        })}
+        {renderTextArea({
+          id: 'module_warning_note',
+          label: 'Module Warning Note',
+          hint: 'Closing note shown beneath warning rules.',
+          value: systemSettings.onboarding.module_warning_note,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'module_warning_note', value),
+          rows: 2
+        })}
+
+        <div className="settings-field wide">
+          <div className="settings-field-top">
+            <label>Module Warning Rules</label>
+            <span>Manage warning bullets shown to teachers before quiz access.</span>
+          </div>
+          <div className="settings-builder-toolbar">
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => downloadJson('warning-rules.json', warningRules)}>Export JSON</button>
+            <label className="btn btn-secondary btn-sm settings-import-label">
+              Import JSON
+              <input
+                type="file"
+                accept=".json"
+                style={{ display: 'none' }}
+                onChange={(e) => importJsonFile(e, (parsed) => {
+                  if (Array.isArray(parsed)) {
+                    setOnboardingJson('module_warning_rules_json', parsed);
+                    toast.success('Warning rules imported.');
+                  } else {
+                    toast.error('File must be a JSON array of strings.');
+                  }
+                })}
+              />
+            </label>
+          </div>
+          <div className="settings-list-builder">
+            {warningRules.map((rule, index) => (
+              <div className="settings-list-row" key={
+                'warning-rule-' + (index + 1)
+              }>
+                <div className="settings-reorder-btns">
+                  <button type="button" className="settings-icon-btn" onClick={() => moveWarningRule(index, 'up')} disabled={index === 0} title="Move up">↑</button>
+                  <button type="button" className="settings-icon-btn" onClick={() => moveWarningRule(index, 'down')} disabled={index === warningRules.length - 1} title="Move down">↓</button>
+                </div>
+                <input
+                  type="text"
+                  value={rule}
+                  onChange={(event) => updateWarningRule(index, event.target.value)}
+                  placeholder={
+                    'Rule ' + (index + 1)
+                  }
+                />
+                <button type="button" className="btn btn-secondary" onClick={() => removeWarningRule(index)}>Remove</button>
+              </div>
+            ))}
+          </div>
+          <div>
+            <button type="button" className="btn btn-secondary" onClick={addWarningRule}>Add Rule</button>
+          </div>
+        </div>
+
+        <div className="settings-field wide">
+          <div className="settings-field-top">
+            <label>Quiz Questions Builder</label>
+            <span>Create and edit quiz questions without writing JSON.</span>
+          </div>
+          <div className="settings-builder-toolbar">
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => downloadJson('quiz-questions.json', quizQuestions)}>Export JSON</button>
+            <label className="btn btn-secondary btn-sm settings-import-label">
+              Import JSON
+              <input
+                type="file"
+                accept=".json"
+                style={{ display: 'none' }}
+                onChange={(e) => importJsonFile(e, (parsed) => {
+                  if (Array.isArray(parsed)) {
+                    setOnboardingJson('quiz_questions_json', parsed);
+                    toast.success('Quiz questions imported.');
+                  } else {
+                    toast.error('File must be a JSON array of question objects.');
+                  }
+                })}
+              />
+            </label>
+          </div>
+          <div className="settings-question-builder">
+            {quizQuestions.map((question, questionIndex) => (
+              <div className="settings-question-card" key={
+                'question-' + (questionIndex + 1)
+              }>
+                <div className="settings-question-head">
+                  <strong>Question {questionIndex + 1}</strong>
+                  <div className="settings-card-actions">
+                    <button type="button" className="settings-icon-btn" onClick={() => moveQuizQuestion(questionIndex, 'up')} disabled={questionIndex === 0} title="Move up">↑</button>
+                    <button type="button" className="settings-icon-btn" onClick={() => moveQuizQuestion(questionIndex, 'down')} disabled={questionIndex === quizQuestions.length - 1} title="Move down">↓</button>
+                    <button type="button" className="btn btn-secondary" onClick={() => removeQuizQuestion(questionIndex)}>Remove</button>
+                  </div>
+                </div>
+
+                <label htmlFor={
+                  'quiz-question-id-' + questionIndex
+                }>Question ID</label>
+                <input
+                  id={
+                    'quiz-question-id-' + questionIndex
+                  }
+                  type="text"
+                  value={question.id}
+                  onChange={(event) => updateQuizQuestion(questionIndex, (current) => ({ ...current, id: event.target.value }))}
+                />
+
+                <label htmlFor={
+                  'quiz-question-prompt-' + questionIndex
+                }>Prompt</label>
+                <textarea
+                  id={
+                    'quiz-question-prompt-' + questionIndex
+                  }
+                  rows={2}
+                  value={question.prompt}
+                  onChange={(event) => updateQuizQuestion(questionIndex, (current) => ({ ...current, prompt: event.target.value }))}
+                />
+
+                <div className="settings-option-list">
+                  {question.options.map((option, optionIndex) => (
+                    <div className="settings-list-row" key={
+                      'question-' + (questionIndex + 1) + '-option-' + (optionIndex + 1)
+                    }>
+                      <input
+                        type="text"
+                        value={option}
+                        onChange={(event) => updateQuizQuestion(questionIndex, (current) => {
+                          const nextOptions = [...current.options];
+                          nextOptions[optionIndex] = event.target.value;
+                          return { ...current, options: nextOptions };
+                        })}
+                        placeholder={
+                          'Option ' + String.fromCharCode(65 + optionIndex)
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() => removeQuizOption(questionIndex, optionIndex)}
+                        disabled={question.options.length <= 2}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="settings-question-actions">
+                  <button type="button" className="btn btn-secondary" onClick={() => addQuizOption(questionIndex)}>Add Option</button>
+                  <div className="settings-correct-index">
+                    <label htmlFor={
+                      'quiz-question-correct-' + questionIndex
+                    }>Correct Option</label>
+                    <select
+                      id={
+                        'quiz-question-correct-' + questionIndex
+                      }
+                      value={question.correctIndex}
+                      onChange={(event) => updateQuizQuestion(questionIndex, (current) => ({
+                        ...current,
+                        correctIndex: Number(event.target.value)
+                      }))}
+                    >
+                      {question.options.map((_, optionIndex) => (
+                        <option key={
+                          'correct-index-' + (optionIndex + 1)
+                        } value={optionIndex}>
+                          {String.fromCharCode(65 + optionIndex)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div>
+            <button type="button" className="btn btn-secondary" onClick={addQuizQuestion}>Add Question</button>
+          </div>
+        </div>
+
+        <div className="settings-field wide">
+          <div className="settings-field-top">
+            <label>Module Sections Builder</label>
+            <span>Create module sections and pages visually. Leave empty to use built-in defaults.</span>
+          </div>
+          <div className="settings-builder-toolbar">
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => downloadJson('module-sections.json', moduleSections)}>Export JSON</button>
+            <label className="btn btn-secondary btn-sm settings-import-label">
+              Import JSON
+              <input
+                type="file"
+                accept=".json"
+                style={{ display: 'none' }}
+                onChange={(e) => importJsonFile(e, (parsed) => {
+                  if (Array.isArray(parsed)) {
+                    setOnboardingJson('modules_sections_json', parsed);
+                    toast.success('Module sections imported.');
+                  } else {
+                    toast.error('File must be a JSON array of section objects.');
+                  }
+                })}
+              />
+            </label>
+          </div>
+          <div className="settings-section-builder">
+            {moduleSections.map((section, sectionIndex) => (
+              <div className="settings-section-card" key={
+                'module-section-' + (sectionIndex + 1)
+              }>
+                <div className="settings-question-head">
+                  <strong>Section {sectionIndex + 1}: {section.title || 'Untitled'}</strong>
+                  <div className="settings-card-actions">
+                    <button type="button" className="settings-icon-btn" onClick={() => moveModuleSection(sectionIndex, 'up')} disabled={sectionIndex === 0} title="Move up">↑</button>
+                    <button type="button" className="settings-icon-btn" onClick={() => moveModuleSection(sectionIndex, 'down')} disabled={sectionIndex === moduleSections.length - 1} title="Move down">↓</button>
+                    <button type="button" className="btn btn-secondary" onClick={() => removeModuleSection(sectionIndex)}>Remove</button>
+                  </div>
+                </div>
+
+                <div className="settings-two-col">
+                  <div>
+                    <label htmlFor={
+                      'section-title-' + sectionIndex
+                    }>Title</label>
+                    <input
+                      id={
+                        'section-title-' + sectionIndex
+                      }
+                      type="text"
+                      value={section.title}
+                      onChange={(event) => updateModuleSection(sectionIndex, (current) => ({ ...current, title: event.target.value }))}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor={
+                      'section-accent-' + sectionIndex
+                    }>Accent</label>
+                    <select
+                      id={
+                        'section-accent-' + sectionIndex
+                      }
+                      value={section.accent}
+                      onChange={(event) => updateModuleSection(sectionIndex, (current) => ({ ...current, accent: event.target.value }))}
+                    >
+                      <option value="sea">sea</option>
+                      <option value="sky">sky</option>
+                      <option value="amber">amber</option>
+                      <option value="rose">rose</option>
+                    </select>
+                  </div>
+                </div>
+
+                <label htmlFor={
+                  'section-description-' + sectionIndex
+                }>Description</label>
+                <textarea
+                  id={
+                    'section-description-' + sectionIndex
+                  }
+                  rows={2}
+                  value={section.description}
+                  onChange={(event) => updateModuleSection(sectionIndex, (current) => ({ ...current, description: event.target.value }))}
+                />
+
+                <label htmlFor={
+                  'section-icon-' + sectionIndex
+                }>FontAwesome Icon Class</label>
+                <input
+                  id={
+                    'section-icon-' + sectionIndex
+                  }
+                  type="text"
+                  value={section.icon}
+                  onChange={(event) => updateModuleSection(sectionIndex, (current) => ({ ...current, icon: event.target.value }))}
+                />
+
+                <div className="settings-page-builder">
+                  {section.pages.map((page, pageIndex) => (
+                    <div className="settings-page-card" key={
+                      'section-' + (sectionIndex + 1) + '-page-' + (pageIndex + 1)
+                    }>
+                      <div className="settings-question-head">
+                        <strong>Page {pageIndex + 1}: {page.title || 'Untitled'}</strong>
+                        <div className="settings-card-actions">
+                          <button type="button" className="settings-icon-btn" onClick={() => moveModulePage(sectionIndex, pageIndex, 'up')} disabled={pageIndex === 0} title="Move up">↑</button>
+                          <button type="button" className="settings-icon-btn" onClick={() => moveModulePage(sectionIndex, pageIndex, 'down')} disabled={pageIndex === section.pages.length - 1} title="Move down">↓</button>
+                          <button type="button" className="btn btn-secondary" onClick={() => removeModulePage(sectionIndex, pageIndex)}>Remove</button>
+                        </div>
+                      </div>
+
+                      <label htmlFor={
+                        'page-title-' + sectionIndex + '-' + pageIndex
+                      }>Page Title</label>
+                      <input
+                        id={
+                          'page-title-' + sectionIndex + '-' + pageIndex
+                        }
+                        type="text"
+                        value={page.title}
+                        onChange={(event) => updateModuleSection(sectionIndex, (current) => {
+                          const nextPages = [...current.pages];
+                          nextPages[pageIndex] = { ...nextPages[pageIndex], title: event.target.value };
+                          return { ...current, pages: nextPages };
+                        })}
+                      />
+
+                      <label htmlFor={
+                        'page-video-' + sectionIndex + '-' + pageIndex
+                      }>Video URL (optional)</label>
+                      <input
+                        id={
+                          'page-video-' + sectionIndex + '-' + pageIndex
+                        }
+                        type="text"
+                        value={page.videoUrl}
+                        onChange={(event) => updateModuleSection(sectionIndex, (current) => {
+                          const nextPages = [...current.pages];
+                          nextPages[pageIndex] = { ...nextPages[pageIndex], videoUrl: event.target.value };
+                          return { ...current, pages: nextPages };
+                        })}
+                      />
+
+                      <label htmlFor={
+                        'page-paragraphs-' + sectionIndex + '-' + pageIndex
+                      }>Paragraphs (one per line)</label>
+                      <textarea
+                        id={
+                          'page-paragraphs-' + sectionIndex + '-' + pageIndex
+                        }
+                        rows={4}
+                        value={page.paragraphs.join('\n')}
+                        onChange={(event) => updateModuleSection(sectionIndex, (current) => {
+                          const nextPages = [...current.pages];
+                          nextPages[pageIndex] = {
+                            ...nextPages[pageIndex],
+                            paragraphs: event.target.value.split('\n').map((item) => item.trim()).filter(Boolean)
+                          };
+                          return { ...current, pages: nextPages };
+                        })}
+                      />
+
+                      <label htmlFor={
+                        'page-highlights-' + sectionIndex + '-' + pageIndex
+                      }>Highlights (one per line)</label>
+                      <textarea
+                        id={
+                          'page-highlights-' + sectionIndex + '-' + pageIndex
+                        }
+                        rows={3}
+                        value={page.highlights.join('\n')}
+                        onChange={(event) => updateModuleSection(sectionIndex, (current) => {
+                          const nextPages = [...current.pages];
+                          nextPages[pageIndex] = {
+                            ...nextPages[pageIndex],
+                            highlights: event.target.value.split('\n').map((item) => item.trim()).filter(Boolean)
+                          };
+                          return { ...current, pages: nextPages };
+                        })}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <button type="button" className="btn btn-secondary" onClick={() => addModulePage(sectionIndex)}>Add Page</button>
+              </div>
+            ))}
+          </div>
+          <div>
+            <button type="button" className="btn btn-secondary" onClick={addModuleSection}>Add Section</button>
+          </div>
+        </div>
+
+        {renderTextArea({
+          id: 'module_warning_rules_json',
+          label: 'Advanced: Warning Rules JSON',
+          hint: 'Optional raw JSON override for rules.',
+          value: systemSettings.onboarding.module_warning_rules_json,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'module_warning_rules_json', value),
+          rows: 4
+        })}
+        {renderTextArea({
+          id: 'modules_sections_json',
+          label: 'Advanced: Modules Sections JSON',
+          hint: 'Optional raw JSON override for full module structure.',
+          value: systemSettings.onboarding.modules_sections_json,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'modules_sections_json', value),
+          rows: 7
+        })}
+        {renderTextArea({
+          id: 'quiz_questions_json',
+          label: 'Advanced: Quiz Questions JSON',
+          hint: 'Optional raw JSON override for quiz questions.',
+          value: systemSettings.onboarding.quiz_questions_json,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'quiz_questions_json', value),
+          rows: 7
+        })}
+        {renderTextInput({
+          id: 'lockout_email_subject',
+          label: 'Lockout Email Subject',
+          hint: 'Optional custom subject for quiz lockout email.',
+          value: systemSettings.onboarding.lockout_email_subject,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'lockout_email_subject', value)
+        })}
+        {renderTextArea({
+          id: 'lockout_email_text',
+          label: 'Lockout Email Text (Plain)',
+          hint: 'Optional plain-text override. Supports {{firstName}}, {{passMark}}, {{maxAttempts}}, {{finalScore}}.',
+          value: systemSettings.onboarding.lockout_email_text,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'lockout_email_text', value),
+          rows: 5
+        })}
+        {renderTextArea({
+          id: 'lockout_email_html',
+          label: 'Lockout Email HTML',
+          hint: 'Optional HTML override. Supports {{firstName}}, {{passMark}}, {{maxAttempts}}, {{finalScore}}, {{supportEmail}}.',
+          value: systemSettings.onboarding.lockout_email_html,
+          onChange: (value) => handleSystemSettingChange('onboarding', 'lockout_email_html', value),
+          rows: 8
+        })}
+      </div>
+  );
+
   const renderActiveTabContent = () => {
     switch (activeTab) {
       case 'general':
@@ -648,6 +1518,8 @@ const Settings = () => {
         return renderSecuritySettings();
       case 'appearance':
         return renderAppearanceSettings();
+      case 'onboarding':
+        return renderOnboardingSettings();
       case 'preferences':
         return renderUserPreferences();
       default:
@@ -683,7 +1555,7 @@ const Settings = () => {
       </div>
 
       <div className="settings-summary-grid">
-        {renderSummaryCard('System Sections', '4 areas', 'General, notifications, security, appearance', 'primary')}
+        {renderSummaryCard('System Sections', '5 areas', 'General, notifications, security, appearance, onboarding', 'primary')}
         {renderSummaryCard('Current Scope', currentTabMeta.label, currentTabMeta.description, 'info')}
         {renderSummaryCard('Unsaved Changes', currentDirty ? 'Pending' : 'All saved', currentDirty ? 'Changes are ready to be saved' : 'No unsaved changes in this section', currentDirty ? 'warning' : 'success')}
         {renderSummaryCard('Last Sync', lastSyncedAt ? lastSyncedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—', 'Latest successful load/save timestamp', 'neutral')}

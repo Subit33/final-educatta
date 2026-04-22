@@ -5,6 +5,7 @@ class CalendlyService {
     this.token = process.env.CALENDLY_TOKEN;
     this.eventUri = 'https://calendly.com/arynqis33/30min';
     this.apiBase = 'https://api.calendly.com';
+    this._userUri = null; // cached host URI
   }
 
   // Get scheduled events for a user
@@ -50,9 +51,6 @@ class CalendlyService {
     try {
       console.log('Getting event details for URI:', eventUri);
       
-      // Extract the event UUID from the URI
-      // The eventUri might be in format like: https://calendly.com/events/AAAAAAAAAAAAAAAA
-      // or https://api.calendly.com/scheduled_events/AAAAAAAAAAAAAAAA
       let eventUuid;
       
       if (eventUri.includes('calendly.com/events/')) {
@@ -60,20 +58,13 @@ class CalendlyService {
       } else if (eventUri.includes('scheduled_events/')) {
         eventUuid = eventUri.split('scheduled_events/')[1];
       } else {
-        // Try to extract the last part as the UUID
         eventUuid = eventUri.split('/').pop();
       }
       
       console.log('Extracted event UUID:', eventUuid);
       
-      // If we can't extract a proper UUID, return fallback data
       if (!eventUuid || eventUuid.length < 10) {
-        console.log('Could not extract valid UUID, using fallback data');
-        return {
-          start_time: new Date().toISOString(),
-          end_time: new Date(Date.now() + 30 * 60 * 1000).toISOString(), // 30 minutes from now
-          uri: eventUri
-        };
+        throw new Error(`Could not extract valid UUID from event URI: ${eventUri}`);
       }
       
       const response = await axios.get(`${this.apiBase}/scheduled_events/${eventUuid}`, {
@@ -88,14 +79,40 @@ class CalendlyService {
     } catch (error) {
       console.error('Error fetching Calendly event:', error);
       console.error('Event URI was:', eventUri);
-      
-      // Return a fallback object if API call fails
-      return {
-        start_time: new Date().toISOString(),
-        end_time: new Date(Date.now() + 30 * 60 * 1000).toISOString(), // 30 minutes from now
-        uri: eventUri
-      };
+      throw error;
     }
+  }
+
+  // Get the host (organization) user URI — cached after first call
+  async getUserUri() {
+    if (this._userUri) return this._userUri;
+    const response = await axios.get(`${this.apiBase}/users/me`, {
+      headers: {
+        'Authorization': `Bearer ${this.token}`,
+        'Content-Type': 'application/json'
+      }
+    });
+    this._userUri = response.data.resource.uri;
+    return this._userUri;
+  }
+
+  // Get all active scheduled events where inviteeEmail is an attendee
+  async getActiveEventsForInvitee(inviteeEmail) {
+    const userUri = await this.getUserUri();
+    const response = await axios.get(`${this.apiBase}/scheduled_events`, {
+      headers: {
+        'Authorization': `Bearer ${this.token}`,
+        'Content-Type': 'application/json'
+      },
+      params: {
+        user: userUri,
+        status: 'active',
+        invitee_email: inviteeEmail,
+        sort: 'start_time:asc',
+        count: 5
+      }
+    });
+    return response.data.collection || [];
   }
 }
 

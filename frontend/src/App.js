@@ -25,10 +25,16 @@ import StudentProfile from './components/student/StudentProfile';
 
 // Teacher Components
 import TeacherDashboard from './components/teacher/TeacherDashboard';
+import TeacherModules from './components/teacher/TeacherModules';
+import TeacherModuleQuiz from './components/teacher/TeacherModuleQuiz';
 import TeacherMilestones from './components/teacher/TeacherMilestones';
 import TeacherBookInterview from './components/teacher/BookInterview';
 import TeacherCourses from './components/teacher/TeacherCourses';
 import TeacherProfile from './components/teacher/TeacherProfile';
+import TeacherAssignments from './components/teacher/TeacherAssignments';
+import TeacherSchedule from './components/teacher/TeacherSchedule';
+import TeacherResources from './components/teacher/TeacherResources';
+import TeacherReports from './components/teacher/TeacherReports';
 
 // Admin Components
 import AdminDashboard from './components/admin/AdminDashboard';
@@ -44,12 +50,16 @@ import CourseManagement from './components/admin/CourseManagement';
 import Settings from './components/admin/Settings';
 
 import Reports from './components/admin/Reports';
+import AdminNotifications from './components/admin/AdminNotifications';
 
 import WeeklySyllabusManagement from './components/admin/WeeklySyllabusManagement';
 import AccessManagement from './components/admin/AccessManagement';
 
 import '@fortawesome/fontawesome-free/css/all.min.css';
 import { Toaster } from 'react-hot-toast';
+
+const getTeacherModulesStorageKey = (userId) => `teacherModulesCompleted:${userId || 'unknown'}`;
+const getTeacherModuleQuizPassedStorageKey = (userId) => `teacherModuleQuizPassed:${userId || 'unknown'}`;
 
 // --- Route Guard Components ---
 
@@ -92,6 +102,8 @@ const ProtectedRoute = ({ children, requiredRole, allowedStatuses }) => {
 // For teachers, check status and redirect accordingly
 if (user.role === 'teacher') {
   const teacherStatus = ctxTeacherStatus || 'pending';
+  const modulesCompleted = localStorage.getItem(getTeacherModulesStorageKey(user.id)) === 'true';
+  const moduleQuizPassed = localStorage.getItem(getTeacherModuleQuizPassedStorageKey(user.id)) === 'true';
   
   console.log('Teacher status:', teacherStatus); // Debug log
   console.log('Current path:', location.pathname); // Debug log
@@ -99,6 +111,42 @@ if (user.role === 'teacher') {
   // If on generic dashboard path, redirect based on status
   if (location.pathname === '/dashboard') {
     return <Navigate to="/teacher/dashboard" replace />;
+  }
+
+  if (teacherStatus === 'interview_completed' && location.pathname === '/teacher/dashboard') {
+    if (!modulesCompleted) {
+      return <Navigate to="/teacher/modules" replace />;
+    }
+
+    return <Navigate to={moduleQuizPassed ? '/teacher/milestones' : '/teacher/module-quiz'} replace />;
+  }
+
+  if (teacherStatus === 'interview_completed' && location.pathname === '/teacher/milestones') {
+    if (!modulesCompleted) {
+      return <Navigate to="/teacher/modules" replace />;
+    }
+
+    if (!moduleQuizPassed) {
+      return <Navigate to="/teacher/module-quiz" replace />;
+    }
+  }
+
+  if (location.pathname === '/teacher/modules' && teacherStatus !== 'interview_completed') {
+    return <Navigate to="/teacher/dashboard" replace />;
+  }
+
+  if (location.pathname === '/teacher/module-quiz') {
+    if (teacherStatus !== 'interview_completed') {
+      return <Navigate to="/teacher/dashboard" replace />;
+    }
+
+    if (!modulesCompleted) {
+      return <Navigate to="/teacher/modules" replace />;
+    }
+
+    if (moduleQuizPassed) {
+      return <Navigate to="/teacher/milestones" replace />;
+    }
   }
   
   // Pending teachers should stay on dashboard while waiting for admin approval.
@@ -164,10 +212,11 @@ const AuthenticatedLayout = ({ children }) => {
   
   // Check if the user is a teacher with active status
   const isActiveTeacher = user.role === 'teacher' && teacherStatus === 'active';
+  const isInterviewCompletedTeacher = user.role === 'teacher' && teacherStatus === 'interview_completed';
   
-  // Teachers: only show sidebar when fully active; hide for ALL other statuses
+  // Teachers: show sidebar for the full teacher app and the post-interview modules/milestones flow.
   if (user.role === 'teacher') {
-    if (!isActiveTeacher) {
+    if (!isActiveTeacher && !isInterviewCompletedTeacher) {
       return (
         <div className="auth-layout-main auth-layout-main--centered">
           {children}
@@ -327,6 +376,20 @@ function AppRoutes() {
               </AuthenticatedLayout>
             </ProtectedRoute>
           } />
+          <Route path="/teacher/modules" element={
+            <ProtectedRoute requiredRole="teacher">
+              <AuthenticatedLayout>
+                <TeacherModules />
+              </AuthenticatedLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/teacher/module-quiz" element={
+            <ProtectedRoute requiredRole="teacher">
+              <AuthenticatedLayout>
+                <TeacherModuleQuiz />
+              </AuthenticatedLayout>
+            </ProtectedRoute>
+          } />
           <Route path="/teacher/milestones" element={
             <ProtectedRoute requiredRole="teacher">
               <AuthenticatedLayout>
@@ -341,10 +404,42 @@ function AppRoutes() {
               </AuthenticatedLayout>
             </ProtectedRoute>
           } />
+          <Route path="/teacher/students" element={<Navigate to="/teacher/courses" replace />} />
+          <Route path="/teacher/courses/create" element={<Navigate to="/teacher/courses" replace />} />
+          <Route path="/teacher/courses/:id" element={<Navigate to="/teacher/courses" replace />} />
+          <Route path="/teacher/courses/:id/edit" element={<Navigate to="/teacher/courses" replace />} />
           <Route path="/teacher/profile" element={
             <ProtectedRoute requiredRole="teacher">
               <AuthenticatedLayout>
                 <TeacherProfile />
+              </AuthenticatedLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/teacher/assignments" element={
+            <ProtectedRoute requiredRole="teacher">
+              <AuthenticatedLayout>
+                <TeacherAssignments />
+              </AuthenticatedLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/teacher/schedule" element={
+            <ProtectedRoute requiredRole="teacher">
+              <AuthenticatedLayout>
+                <TeacherSchedule />
+              </AuthenticatedLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/teacher/resources" element={
+            <ProtectedRoute requiredRole="teacher">
+              <AuthenticatedLayout>
+                <TeacherResources />
+              </AuthenticatedLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/teacher/reports" element={
+            <ProtectedRoute requiredRole="teacher">
+              <AuthenticatedLayout>
+                <TeacherReports />
               </AuthenticatedLayout>
             </ProtectedRoute>
           } />
@@ -418,6 +513,13 @@ function AppRoutes() {
           <ProtectedRoute requiredRole="admin">
             <AuthenticatedLayout>
               <Reports />
+            </AuthenticatedLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/notifications" element={
+          <ProtectedRoute requiredRole="admin">
+            <AuthenticatedLayout>
+              <AdminNotifications />
             </AuthenticatedLayout>
           </ProtectedRoute>
         } />
@@ -513,6 +615,8 @@ const DashboardSwitch = () => {
   if (user.role === 'teacher') {
     // Get teacher status from localStorage
     const teacherStatus = localStorage.getItem('teacherStatus') || 'pending';
+    const modulesCompleted = localStorage.getItem(getTeacherModulesStorageKey(user.id)) === 'true';
+    const moduleQuizPassed = localStorage.getItem(getTeacherModuleQuizPassedStorageKey(user.id)) === 'true';
     
     console.log('Teacher status:', teacherStatus); // Debug log
     console.log('Current path:', location.pathname); // Debug log
@@ -523,7 +627,13 @@ const DashboardSwitch = () => {
         return <Navigate to="/teacher/dashboard" replace />;
       } else if (teacherStatus === 'approved' && !localStorage.getItem('hasInterview')) {
         return <Navigate to="/teacher/book-interview" replace />;
-      } else if (teacherStatus === 'interview_scheduled' || teacherStatus === 'interview_completed' || teacherStatus === 'active') {
+      } else if (teacherStatus === 'interview_completed') {
+        if (!modulesCompleted) {
+          return <Navigate to="/teacher/modules" replace />;
+        }
+
+        return <Navigate to={moduleQuizPassed ? '/teacher/milestones' : '/teacher/module-quiz'} replace />;
+      } else if (teacherStatus === 'interview_scheduled' || teacherStatus === 'active') {
         return <Navigate to="/teacher/dashboard" replace />;
       }
     }
@@ -539,6 +649,34 @@ const DashboardSwitch = () => {
     // Only admin-approved teachers can access interview booking.
     if (location.pathname === '/teacher/book-interview' && teacherStatus !== 'approved') {
       return <Navigate to="/teacher/dashboard" replace />;
+    }
+
+    if (teacherStatus === 'interview_completed' && location.pathname === '/teacher/milestones') {
+      if (!modulesCompleted) {
+        return <Navigate to="/teacher/modules" replace />;
+      }
+
+      if (!moduleQuizPassed) {
+        return <Navigate to="/teacher/module-quiz" replace />;
+      }
+    }
+
+    if (location.pathname === '/teacher/modules' && teacherStatus !== 'interview_completed') {
+      return <Navigate to="/teacher/dashboard" replace />;
+    }
+
+    if (location.pathname === '/teacher/module-quiz') {
+      if (teacherStatus !== 'interview_completed') {
+        return <Navigate to="/teacher/dashboard" replace />;
+      }
+
+      if (!modulesCompleted) {
+        return <Navigate to="/teacher/modules" replace />;
+      }
+
+      if (moduleQuizPassed) {
+        return <Navigate to="/teacher/milestones" replace />;
+      }
     }
     
     // If it's an approved teacher on the book interview page, set a flag

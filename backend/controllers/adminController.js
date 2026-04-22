@@ -1,5 +1,10 @@
 const db = require('../config/db');
-const { sendTeacherWelcomeOnboardingEmail } = require('../services/email');
+const {
+  sendTeacherWelcomeOnboardingEmail,
+  buildTeacherInPersonInterviewBookingEmail,
+  buildTeacherMilestoneRedoEmail
+} = require('../services/email');
+const CalendlyService = require('../services/calendly');
 const {
   createInAppNotification,
   sendUserEmailNotification
@@ -8,7 +13,13 @@ const {
   serializeMilestonePayload,
   shapeMilestoneRecord
 } = require('../utils/milestoneContent');
+const {
+  buildTeacherInterviewBookingProgressNotification
+} = require('../utils/teacherApplicationNotifications');
 const { syncFixedTeacherMilestones } = require('../utils/defaultTeacherMilestones');
+const {
+  ensureTeacherMilestoneProgressReviewColumns
+} = require('../utils/teacherMilestoneProgress');
 
 // Student Interview Management
 const getPendingStudentInterviews = async (req, res) => {
@@ -191,13 +202,13 @@ const approveTeacherApplication = async (req, res) => {
       return res.status(404).json({ message: 'Teacher not found' });
     }
     
-    // Update teacher status
+    // Update teacher status and ensure account access is active.
     const updateQuery = `
-      UPDATE public.teachers 
-      SET application_status = 'approved'
+      UPDATE public.teachers
+      SET application_status = 'approved', updated_at = NOW()
       WHERE id = $1 RETURNING *
     `;
-    
+
     const result = await db.query(updateQuery, [teacherId]);
     
     if (result.rows.length === 0) {
@@ -216,11 +227,25 @@ const approveTeacherApplication = async (req, res) => {
     const teacher = teacherResult.rows[0];
 
     try {
+      await db.query(
+        `
+          UPDATE public.users
+          SET status = 'active', updated_at = NOW()
+          WHERE id = $1
+        `,
+        [teacher.user_id]
+      );
+
+      const interviewBookingEmail = buildTeacherInPersonInterviewBookingEmail({
+        firstName: teacher.first_name
+      });
+      const progressNotification = buildTeacherInterviewBookingProgressNotification();
+
       await createInAppNotification({
         userId: teacher.user_id,
-        title: 'Application approved',
-        message: 'Your tutor application was approved. Please proceed with your onboarding steps.',
-        type: 'success'
+        title: progressNotification.title,
+        message: progressNotification.message,
+        type: progressNotification.type
       });
 
       await sendUserEmailNotification({
@@ -228,9 +253,9 @@ const approveTeacherApplication = async (req, res) => {
         to: teacher.email,
         systemSettingKey: 'email_notifications',
         userPreferenceKey: 'email_notifications',
-        subject: 'Educatta Application Update: Approved',
-        text: `Hi ${teacher.first_name || 'there'},\n\nYour tutor application was approved.\n\nRegards,\nEducatta Team`,
-        html: `<p>Hi ${teacher.first_name || 'there'},</p><p>Your tutor application was approved.</p><p>Regards,<br/><strong>Educatta Team</strong></p>`
+        subject: interviewBookingEmail.subject,
+        text: interviewBookingEmail.text,
+        html: interviewBookingEmail.html
       });
     } catch (notificationError) {
       console.warn(`Teacher approval notification issue for ${teacher.email}:`, notificationError.message);
@@ -249,6 +274,7 @@ const approveTeacherApplication = async (req, res) => {
 const rejectTeacherApplication = async (req, res) => {
   try {
     const teacherId = parseInt(req.params.id, 10);
+    const rejectionReason = String(req.body?.reason || '').trim();
     
     if (isNaN(teacherId)) {
       return res.status(400).json({ message: 'Invalid teacher ID' });
@@ -262,10 +288,10 @@ const rejectTeacherApplication = async (req, res) => {
       return res.status(404).json({ message: 'Teacher not found' });
     }
     
-    // Update teacher status
+    // Update teacher status and block login access.
     const updateQuery = `
-      UPDATE public.teachers 
-      SET application_status = 'rejected'
+      UPDATE public.teachers
+      SET application_status = 'rejected', updated_at = NOW()
       WHERE id = $1 RETURNING *
     `;
     
@@ -287,6 +313,22 @@ const rejectTeacherApplication = async (req, res) => {
     const teacher = teacherResult.rows[0];
 
     try {
+      await db.query(
+        `
+          UPDATE public.users
+          SET status = 'inactive', updated_at = NOW()
+          WHERE id = $1
+        `,
+        [teacher.user_id]
+      );
+
+      const reasonText = rejectionReason
+        ? `\n\nReason: ${rejectionReason}`
+        : '';
+      const reasonHtml = rejectionReason
+        ? `<p><strong>Reason:</strong> ${rejectionReason}</p>`
+        : '';
+
       await createInAppNotification({
         userId: teacher.user_id,
         title: 'Application update',
@@ -300,8 +342,8 @@ const rejectTeacherApplication = async (req, res) => {
         systemSettingKey: 'email_notifications',
         userPreferenceKey: 'email_notifications',
         subject: 'Educatta Application Update',
-        text: `Hi ${teacher.first_name || 'there'},\n\nYour tutor application was not approved at this stage.\n\nRegards,\nEducatta Team`,
-        html: `<p>Hi ${teacher.first_name || 'there'},</p><p>Your tutor application was not approved at this stage.</p><p>Regards,<br/><strong>Educatta Team</strong></p>`
+        text: `Hi ${teacher.first_name || 'there'},\n\nThank you for your interest in tutoring with Educatta.\n\nAfter review, we are sorry to let you know we cannot proceed with your application at this stage.${reasonText}\n\nRegards,\nEducatta Team`,
+        html: `<p>Hi ${teacher.first_name || 'there'},</p><p>Thank you for your interest in tutoring with Educatta.</p><p>After review, we are sorry to let you know we cannot proceed with your application at this stage.</p>${reasonHtml}<p>Regards,<br/><strong>Educatta Team</strong></p>`
       });
     } catch (notificationError) {
       console.warn(`Teacher rejection notification issue for ${teacher.email}:`, notificationError.message);
@@ -330,7 +372,43 @@ const getTeacherInterviews = async (req, res) => {
     `;
     
     const result = await db.query(query);
-    res.json(result.rows);
+    const rows = result.rows;
+
+    // Best-effort: re-sync each interview's start_time from Calendly.
+    // This repairs records where a teacher rescheduled directly via Calendly
+    // (native reschedule link) and our webhook was not yet configured.
+    const syncedRows = await Promise.all(rows.map(async (row) => {
+      if (!row.email) return row;
+      try {
+        const activeEvents = await CalendlyService.getActiveEventsForInvitee(row.email);
+        if (!activeEvents.length) return row;
+
+        // Pick the soonest upcoming active event
+        const latest = activeEvents[0];
+        if (!latest.start_time) return row;
+
+        const storedTime = new Date(row.start_time).getTime();
+        const calendlyTime = new Date(latest.start_time).getTime();
+
+        if (Math.abs(storedTime - calendlyTime) > 60_000) {
+          // Times differ by more than 1 minute — update DB and return corrected row
+          await db.query(
+            `UPDATE public.teacher_interviews
+             SET event_uri = $1, start_time = $2, end_time = $3, updated_at = NOW()
+             WHERE id = $4`,
+            [latest.uri, latest.start_time, latest.end_time, row.id]
+          );
+          console.log(`Synced interview ${row.id}: ${row.start_time} → ${latest.start_time}`);
+          return { ...row, start_time: latest.start_time, end_time: latest.end_time, event_uri: latest.uri };
+        }
+      } catch (err) {
+        // Non-fatal — just use the stored value if Calendly is unreachable
+        console.warn(`Could not sync interview ${row.id} from Calendly:`, err.message);
+      }
+      return row;
+    }));
+
+    res.json(syncedRows);
   } catch (error) {
     console.error('Error fetching teacher interviews:', error);
     res.status(500).json({ message: 'Server error' });
@@ -357,10 +435,17 @@ const approveTeacherInterview = async (req, res) => {
     // Get teacher_id from the interview
     const teacherId = result.rows[0].teacher_id;
     
-    // Update teacher status - set both interview_completed and interview_scheduled to true
+    // Update teacher status - interview is complete and milestones should unlock immediately.
     await db.query(
-      'UPDATE public.teachers SET interview_completed = true, interview_scheduled = true, application_status = $1 WHERE id = $2',
-      ['approved', teacherId]
+      `
+        UPDATE public.teachers
+        SET interview_completed = true,
+            interview_scheduled = true,
+            application_status = 'interview_completed',
+            updated_at = NOW()
+        WHERE id = $1
+      `,
+      [teacherId]
     );
 
     try {
@@ -551,8 +636,13 @@ const deleteMilestone = async (req, res) => {
 // General Interview Rejection (for both student and teacher)
 const rejectInterview = async (req, res) => {
   try {
-    const { interviewId } = req.params;
+    const interviewId = parseInt(req.params.id, 10);
     const { userType } = req.body; // 'student' or 'teacher'
+    const cancellationReason = String(req.body?.cancellationReason || '').trim();
+
+    if (!Number.isFinite(interviewId)) {
+      return res.status(400).json({ message: 'Invalid interview ID' });
+    }
     
     if (!userType || !['student', 'teacher'].includes(userType)) {
       return res.status(400).json({ message: 'Valid user type (student or teacher) is required' });
@@ -573,7 +663,7 @@ const rejectInterview = async (req, res) => {
     
     // Update interview status
     const updateQuery = `
-      UPDATE public.${tableName} 
+      UPDATE public.${tableName}
       SET status = 'rejected', updated_at = NOW()
       WHERE id = $1 RETURNING *
     `;
@@ -604,15 +694,29 @@ const rejectInterview = async (req, res) => {
     // If it's a teacher interview, also update teacher status
     if (userType === 'teacher') {
       await db.query(
-        'UPDATE public.teachers SET application_status = $1 WHERE id = $2',
+        'UPDATE public.teachers SET application_status = $1, updated_at = NOW() WHERE id = $2',
         ['rejected', result.rows[0].teacher_id]
       );
+
+      if (userContact?.user_id) {
+        await db.query(
+          `
+            UPDATE public.users
+            SET status = 'inactive', updated_at = NOW()
+            WHERE id = $1
+          `,
+          [userContact.user_id]
+        );
+      }
     }
 
     if (userContact?.user_id) {
       try {
         const title = 'Interview update';
-        const message = 'Your interview was not approved. Please check your dashboard for next steps.';
+        const reasonSuffix = cancellationReason ? ` Reason: ${cancellationReason}` : '';
+        const message = userType === 'teacher'
+          ? `Your interview was cancelled by admin and your application has been closed.${reasonSuffix}`
+          : `Your interview was not approved. Please check your dashboard for next steps.${reasonSuffix}`;
 
         await createInAppNotification({
           userId: userContact.user_id,
@@ -628,7 +732,7 @@ const rejectInterview = async (req, res) => {
           userPreferenceKey: 'email_notifications',
           subject: `Educatta ${userType === 'student' ? 'Student' : 'Teacher'} Interview Update`,
           text: `Hi ${userContact.first_name || 'there'},\n\n${message}\n\nRegards,\nEducatta Team`,
-          html: `<p>Hi ${userContact.first_name || 'there'},</p><p>${message}</p><p>Regards,<br/><strong>Educatta Team</strong></p>`
+          html: `<p>Hi ${userContact.first_name || 'there'},</p><p>${message}</p>${cancellationReason ? `<p><strong>Cancellation reason:</strong> ${cancellationReason}</p>` : ''}<p>Regards,<br/><strong>Educatta Team</strong></p>`
         });
       } catch (notificationError) {
         console.warn(`Interview rejection notification issue (${userType}):`, notificationError.message);
@@ -723,6 +827,7 @@ const getAllTeachers = async (req, res) => {
 
 const getTeacherById = async (req, res) => {
   try {
+    await ensureTeacherMilestoneProgressReviewColumns();
     const teacherId = parseInt(req.params.id, 10);
     
     console.log('Getting teacher by ID:', teacherId); // Add this for debugging
@@ -756,7 +861,7 @@ const getTeacherById = async (req, res) => {
     
     // Get milestone progress
     const milestoneQuery = `
-      SELECT m.*, tmp.is_completed, tmp.completed_at
+      SELECT m.*, tmp.is_completed, tmp.completed_at, tmp.admin_redo_required, tmp.admin_review_note, tmp.admin_reviewed_at
       FROM public.milestones m
       LEFT JOIN public.teacher_milestone_progress tmp ON m.id = tmp.milestone_id AND tmp.teacher_id = $1
       WHERE m.is_active = true
@@ -800,6 +905,133 @@ const getTeacherById = async (req, res) => {
     res.json(teacher);
   } catch (error) {
     console.error('Error fetching teacher details:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+const requestTeacherMilestoneRedo = async (req, res) => {
+  try {
+    await ensureTeacherMilestoneProgressReviewColumns();
+    const teacherId = parseInt(req.params.id, 10);
+    const milestoneId = parseInt(req.params.milestoneId, 10);
+    const reviewNote = String(req.body?.note || '').trim();
+
+    if (Number.isNaN(teacherId) || Number.isNaN(milestoneId)) {
+      return res.status(400).json({ message: 'Valid teacher and milestone IDs are required.' });
+    }
+
+    const teacherResult = await db.query(
+      `
+        SELECT t.id, t.user_id, u.email, u.first_name, t.application_status
+        FROM public.teachers t
+        JOIN public.users u ON u.id = t.user_id
+        WHERE t.id = $1 AND t.is_deleted = false
+      `,
+      [teacherId]
+    );
+
+    if (teacherResult.rows.length === 0) {
+      return res.status(404).json({ message: 'Teacher not found.' });
+    }
+
+    const milestoneResult = await db.query(
+      'SELECT id, title FROM public.milestones WHERE id = $1 AND is_active = true',
+      [milestoneId]
+    );
+
+    if (milestoneResult.rows.length === 0) {
+      return res.status(404).json({ message: 'Milestone not found.' });
+    }
+
+    const teacher = teacherResult.rows[0];
+    const milestone = milestoneResult.rows[0];
+
+    await db.query('BEGIN');
+
+    await db.query(
+      `
+        INSERT INTO public.teacher_milestone_progress (
+          uuid,
+          teacher_id,
+          milestone_id,
+          is_completed,
+          completed_at,
+          admin_redo_required,
+          admin_review_note,
+          admin_reviewed_at
+        )
+        VALUES (gen_random_uuid(), $1, $2, false, NULL, true, $3, NOW())
+        ON CONFLICT (teacher_id, milestone_id)
+        DO UPDATE SET
+          is_completed = false,
+          completed_at = NULL,
+          admin_redo_required = true,
+          admin_review_note = $3,
+          admin_reviewed_at = NOW()
+      `,
+      [teacherId, milestoneId, reviewNote || null]
+    );
+
+    const completedCountResult = await db.query(
+      `
+        SELECT COUNT(*)::int AS completed_count
+        FROM public.teacher_milestone_progress tmp
+        JOIN public.milestones m ON m.id = tmp.milestone_id
+        WHERE tmp.teacher_id = $1 AND tmp.is_completed = true AND m.is_active = true
+      `,
+      [teacherId]
+    );
+
+    const completedCount = completedCountResult.rows[0]?.completed_count || 0;
+
+    await db.query(
+      'UPDATE public.teachers SET milestones_completed = $1, application_status = $2, updated_at = NOW() WHERE id = $3',
+      [completedCount, 'interview_completed', teacherId]
+    );
+
+    await db.query('COMMIT');
+
+    await createInAppNotification({
+      userId: teacher.user_id,
+      title: 'Milestone needs to be redone',
+      message: reviewNote
+        ? `${milestone.title} needs to be completed again. Admin note: ${reviewNote}`
+        : `${milestone.title} needs to be completed again. Please review and resubmit it.`,
+      type: 'warning'
+    });
+
+    if (teacher.email) {
+      const milestoneRedoEmail = buildTeacherMilestoneRedoEmail({
+        firstName: teacher.first_name,
+        milestoneTitle: milestone.title,
+        note: reviewNote,
+        dashboardUrl: process.env.TEACHER_PORTAL_URL || (process.env.FRONTEND_URL ? `${process.env.FRONTEND_URL.replace(/\/$/, '')}/teacher/dashboard` : undefined)
+      });
+
+      await sendUserEmailNotification({
+        userId: teacher.user_id,
+        to: teacher.email,
+        systemSettingKey: 'email_notifications',
+        userPreferenceKey: 'email_notifications',
+        subject: milestoneRedoEmail.subject,
+        text: milestoneRedoEmail.text,
+        html: milestoneRedoEmail.html
+      });
+    }
+
+    res.json({
+      message: 'Milestone marked for redo successfully.',
+      teacherId,
+      milestoneId,
+      reviewNote: reviewNote || null
+    });
+  } catch (error) {
+    try {
+      await db.query('ROLLBACK');
+    } catch (_rollbackError) {
+      // ignore rollback errors
+    }
+    console.error('Error requesting milestone redo:', error);
     res.status(500).json({ message: 'Server error' });
   }
 };
@@ -1276,6 +1508,95 @@ const approveStudentFinal = async (req, res) => {
   }
 };
 
+// Notification Management
+const getAdminNotifications = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { unreadOnly = false } = req.query;
+
+    let query = `
+      SELECT id, uuid, title, message, type, is_read, created_at
+      FROM public.notifications
+      WHERE user_id = $1 AND is_deleted = false
+    `;
+
+    const params = [userId];
+
+    if (unreadOnly === 'true') {
+      query += ` AND is_read = false`;
+    }
+
+    query += ` ORDER BY created_at DESC LIMIT 20`;
+
+    const result = await db.query(query, params);
+
+    res.json({
+      success: true,
+      notifications: result.rows,
+      count: result.rows.length
+    });
+  } catch (error) {
+    console.error('Error fetching admin notifications:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
+const markNotificationAsRead = async (req, res) => {
+  try {
+    const { notificationId } = req.params;
+    const userId = req.user.id;
+
+    const query = `
+      UPDATE public.notifications
+      SET is_read = true, updated_at = CURRENT_TIMESTAMP
+      WHERE id = $1 AND user_id = $2
+      RETURNING id, is_read
+    `;
+
+    const result = await db.query(query, [notificationId, userId]);
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Notification not found' });
+    }
+
+    res.json({
+      success: true,
+      notification: result.rows[0]
+    });
+  } catch (error) {
+    console.error('Error marking notification as read:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
+const deleteNotification = async (req, res) => {
+  try {
+    const { notificationId } = req.params;
+    const userId = req.user.id;
+
+    const query = `
+      UPDATE public.notifications
+      SET is_deleted = true, updated_at = CURRENT_TIMESTAMP
+      WHERE id = $1 AND user_id = $2
+      RETURNING id
+    `;
+
+    const result = await db.query(query, [notificationId, userId]);
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Notification not found' });
+    }
+
+    res.json({
+      success: true,
+      message: 'Notification deleted'
+    });
+  } catch (error) {
+    console.error('Error deleting notification:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
 // Export all functions
 module.exports = {
   // Student Interview Management
@@ -1288,6 +1609,7 @@ module.exports = {
   rejectTeacherApplication,
   getAllTeachers,
   getTeacherById,
+  requestTeacherMilestoneRedo,
   updateTeacherDetails,
   
   // Teacher Interview Management
@@ -1315,5 +1637,10 @@ module.exports = {
   deleteStudent,
   
   // Final Approval
-  approveStudentFinal
+  approveStudentFinal,
+
+  // Notification Management
+  getAdminNotifications,
+  markNotificationAsRead,
+  deleteNotification
 };

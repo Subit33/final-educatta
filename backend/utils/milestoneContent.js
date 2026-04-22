@@ -9,7 +9,7 @@ const buildActivityId = (activity, index) =>
   activity.id || `${slugify(activity.title || activity.type || `activity-${index + 1}`)}-${index + 1}`;
 
 const normalizeActivity = (activity = {}, index = 0, includeAnswers = true) => {
-  const type = ['task', 'quiz', 'reflection', 'link', 'wwcc', 'atar_transcript', 'tfn'].includes(activity.type) ? activity.type : 'task';
+  const type = ['task', 'quiz', 'reflection', 'link', 'wwcc', 'atar_transcript', 'tfn', 'employment_contract'].includes(activity.type) ? activity.type : 'task';
   const supportsResourceLink = type === 'task' || type === 'link' || type === 'wwcc';
   const isUploadType = type === 'wwcc' || type === 'atar_transcript';
   const options = Array.isArray(activity.options)
@@ -35,6 +35,12 @@ const normalizeActivity = (activity = {}, index = 0, includeAnswers = true) => {
     uploadLabel: type === 'atar_transcript' ? String(activity.uploadLabel || 'Upload transcript').trim() : undefined,
     inputLabel: type === 'tfn' ? String(activity.inputLabel || 'Enter TFN').trim() : undefined,
     placeholder: type === 'tfn' ? String(activity.placeholder || 'e.g. 123 456 789').trim() : undefined,
+    signatureNameLabel: type === 'employment_contract' ? String(activity.signatureNameLabel || 'Full legal name').trim() : undefined,
+    signatureModeLabel: type === 'employment_contract' ? String(activity.signatureModeLabel || 'Signature type').trim() : undefined,
+    typedSignatureLabel: type === 'employment_contract' ? String(activity.typedSignatureLabel || 'Type your signature').trim() : undefined,
+    drawnSignatureLabel: type === 'employment_contract' ? String(activity.drawnSignatureLabel || 'Draw your signature').trim() : undefined,
+    clearSignatureLabel: type === 'employment_contract' ? String(activity.clearSignatureLabel || 'Clear').trim() : undefined,
+    downloadLabel: type === 'employment_contract' ? String(activity.downloadLabel || 'Download signed copy').trim() : undefined,
     expiryMonthLabel: type === 'wwcc' ? String(activity.expiryMonthLabel || 'Month').trim() : undefined,
     expiryYearLabel: type === 'wwcc' ? String(activity.expiryYearLabel || 'Year').trim() : undefined,
     saveButtonLabel: isUploadType ? String(activity.saveButtonLabel || 'Save').trim() : undefined,
@@ -240,6 +246,40 @@ const validateMilestoneSubmission = (milestone, responses = {}) => {
       } else if (!tfnValid) {
         result.passed = false;
         result.message = 'TFN must be exactly 9 digits.';
+      } else if (activity.required) {
+        completedRequired += 1;
+      }
+    }
+
+    if (activity.type === 'employment_contract') {
+      const acknowledged =
+        (value && typeof value === 'object' && value.acknowledged === true)
+        || value === true
+        || value === 'true'
+        || value === 'on';
+      const scrolledToEnd =
+        !activity.requiresScrollToEnd
+        || (value && typeof value === 'object' && value.scrolledToEnd === true);
+      const signerName = String(value?.signerName || '').trim();
+      const signatureMode = value?.signatureMode === 'typed' ? 'typed' : 'draw';
+      const typedSignature = String(value?.typedSignature || '').trim();
+      const drawnSignatureDataUrl = String(value?.drawnSignatureDataUrl || '').trim();
+
+      if (activity.required && !scrolledToEnd) {
+        result.passed = false;
+        result.message = 'Please scroll to the end of the contract before signing.';
+      } else if (!signerName) {
+        result.passed = false;
+        result.message = 'Please enter your full legal name for the contract.';
+      } else if (signatureMode === 'typed' && typedSignature.length < 2) {
+        result.passed = false;
+        result.message = 'Please type your signature to continue.';
+      } else if (signatureMode === 'draw' && !drawnSignatureDataUrl.startsWith('data:image/')) {
+        result.passed = false;
+        result.message = 'Please draw your signature to continue.';
+      } else if (activity.required && !acknowledged) {
+        result.passed = false;
+        result.message = 'Please acknowledge that you have read and accepted the employment contract.';
       } else if (activity.required) {
         completedRequired += 1;
       }

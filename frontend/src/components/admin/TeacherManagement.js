@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { jsPDF } from 'jspdf';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
 import '../styles/TeacherManagement.css';
@@ -16,6 +17,7 @@ const TeacherManagement = () => {
     if (type === 'wwcc') return 'WWCC';
     if (type === 'atar_transcript') return 'ATAR Transcript';
     if (type === 'tfn') return 'Tax File Number (TFN)';
+    if (type === 'employment_contract') return 'Employment Contract';
     return toTitleCase(type || 'Submission');
   };
 
@@ -79,6 +81,90 @@ const TeacherManagement = () => {
     return normalizedPath;
   };
 
+  const downloadEmploymentContractPdf = (milestoneTitle, responseData = {}) => {
+    const signerName = String(responseData.signerName || '').trim();
+    const signatureMode = responseData.signatureMode === 'typed' ? 'typed' : 'draw';
+    const typedSignature = String(responseData.typedSignature || '').trim();
+    const drawnSignature = String(responseData.drawnSignatureDataUrl || '').trim();
+    const signedAt = responseData.signedAt ? new Date(responseData.signedAt) : new Date();
+
+    if (!signerName) {
+      toast.error('No signer name is available for this contract.');
+      return;
+    }
+
+    if (signatureMode === 'draw' && !drawnSignature.startsWith('data:image/')) {
+      toast.error('No drawn signature is available for this contract.');
+      return;
+    }
+
+    if (signatureMode === 'typed' && typedSignature.length < 2) {
+      toast.error('No typed signature is available for this contract.');
+      return;
+    }
+
+    const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const marginX = 44;
+    const bottomMargin = 54;
+    const signedDateLabel = Number.isNaN(signedAt.getTime()) ? 'N/A' : signedAt.toLocaleString();
+    let cursorY = 52;
+
+    const ensurePageSpace = (requiredHeight = 24) => {
+      if (cursorY + requiredHeight <= pageHeight - bottomMargin) return;
+      doc.addPage();
+      cursorY = 52;
+    };
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(20);
+    doc.text(milestoneTitle || 'Employment Contract', marginX, cursorY);
+    cursorY += 24;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text('Admin downloaded signed teacher copy', marginX, cursorY);
+    cursorY += 18;
+
+    doc.setDrawColor(203, 213, 225);
+    doc.line(marginX, cursorY, pageWidth - marginX, cursorY);
+    cursorY += 24;
+
+    doc.setTextColor(15, 23, 42);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(16);
+    doc.text('Signature Summary', marginX, cursorY);
+    cursorY += 20;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(11);
+    doc.text(`Name: ${signerName}`, marginX, cursorY);
+    cursorY += 16;
+    doc.text(`Signed at: ${signedDateLabel}`, marginX, cursorY);
+    cursorY += 16;
+    doc.text(`Method: ${signatureMode === 'typed' ? 'Typed signature' : 'Drawn signature'}`, marginX, cursorY);
+    cursorY += 24;
+
+    if (signatureMode === 'typed') {
+      doc.setFont('times', 'italic');
+      doc.setFontSize(26);
+      doc.text(typedSignature, marginX, cursorY);
+      cursorY += 24;
+    } else {
+      ensurePageSpace(90);
+      doc.addImage(drawnSignature, 'PNG', marginX, cursorY - 6, 220, 72, undefined, 'FAST');
+      cursorY += 78;
+    }
+
+    doc.setDrawColor(15, 23, 42);
+    doc.line(marginX, cursorY, marginX + 240, cursorY);
+    const safeName = signerName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'signed';
+    const safeMilestone = String(milestoneTitle || 'employment-contract').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    doc.save(`${safeMilestone}-${safeName}.pdf`);
+  };
+
   // State for pending teachers
   const [pendingTeachers, setPendingTeachers] = useState([]);
   const [pendingLoading, setPendingLoading] = useState(true);
@@ -99,6 +185,11 @@ const TeacherManagement = () => {
   const [actionLoading, setActionLoading] = useState({});
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [showRejectModal, setShowRejectModal] = useState(false);
+  const [milestoneReviewNotes, setMilestoneReviewNotes] = useState({});
+  const [rejectTargetTeacherId, setRejectTargetTeacherId] = useState(null);
+  const [rejectReasonCategory, setRejectReasonCategory] = useState('');
+  const [rejectCustomMessage, setRejectCustomMessage] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
@@ -176,17 +267,45 @@ const TeacherManagement = () => {
     }
   };
 
-  const handleRejectTeacher = async (teacherId) => {
+  const handleRejectTeacher = (teacherId) => {
+    setRejectTargetTeacherId(teacherId);
+    setRejectReasonCategory('');
+    setRejectCustomMessage('');
+    setShowRejectModal(true);
+  };
+
+  const confirmRejectTeacher = async () => {
+    if (!rejectReasonCategory) {
+      toast.error('Please select a rejection reason.');
+      return;
+    }
+    if (rejectReasonCategory === 'Other' && !rejectCustomMessage.trim()) {
+      toast.error('Please describe the reason when selecting "Other".');
+      return;
+    }
+
+    const reason = rejectReasonCategory === 'Other'
+      ? rejectCustomMessage.trim()
+      : rejectCustomMessage.trim()
+        ? `${rejectReasonCategory}: ${rejectCustomMessage.trim()}`
+        : rejectReasonCategory;
+
     try {
-      setActionLoading(prev => ({ ...prev, [teacherId]: true }));
-      await api.put(`/admin/teachers/${teacherId}/reject`);
-      toast.success('Teacher rejected.');
+      setActionLoading(prev => ({ ...prev, [rejectTargetTeacherId]: true }));
+      await api.put(`/admin/teachers/${rejectTargetTeacherId}/reject`, { reason });
+      toast.success('Teacher application rejected.');
+      setShowRejectModal(false);
+      setRejectTargetTeacherId(null);
+      setRejectReasonCategory('');
+      setRejectCustomMessage('');
+      setShowDetailsModal(false);
+      setTeacherDetails(null);
       fetchPendingTeachers();
     } catch (error) {
       console.error('Error rejecting teacher:', error);
       toast.error('Error rejecting teacher: ' + (error.response?.data?.message || error.message));
     } finally {
-      setActionLoading(prev => ({ ...prev, [teacherId]: false }));
+      setActionLoading(prev => ({ ...prev, [rejectTargetTeacherId]: false }));
     }
   };
 
@@ -218,6 +337,25 @@ const TeacherManagement = () => {
   const handlePageChange = (page) => {
     if (page < 1 || page > totalPages || page === currentPage) return;
     setCurrentPage(page);
+  };
+
+  const handleRequestMilestoneRedo = async (teacherId, milestoneId) => {
+    const actionKey = `milestone-redo-${milestoneId}`;
+    const note = String(milestoneReviewNotes[milestoneId] || '').trim();
+
+    try {
+      setActionLoading((prev) => ({ ...prev, [actionKey]: true }));
+      await api.put(`/admin/teachers/${teacherId}/milestones/${milestoneId}/reopen`, { note });
+      toast.success('Milestone marked for redo.');
+      setMilestoneReviewNotes((prev) => ({ ...prev, [milestoneId]: '' }));
+      await fetchTeacherDetails(teacherId, detailsSource);
+      fetchAllTeachers();
+    } catch (error) {
+      console.error('Error requesting milestone redo:', error);
+      toast.error(error.response?.data?.message || 'Unable to mark milestone for redo.');
+    } finally {
+      setActionLoading((prev) => ({ ...prev, [actionKey]: false }));
+    }
   };
 
   const getVisiblePageItems = (total, current, siblingCount = 1) => {
@@ -272,11 +410,9 @@ const TeacherManagement = () => {
     setTeacherDetails(null);
   };
 
-  const handleRejectFromDetails = async () => {
+  const handleRejectFromDetails = () => {
     if (!teacherDetails?.id) return;
-    await handleRejectTeacher(teacherDetails.id);
-    setShowDetailsModal(false);
-    setTeacherDetails(null);
+    handleRejectTeacher(teacherDetails.id);
   };
 
   const getChecklistItems = (teacherData) => {
@@ -680,6 +816,12 @@ const TeacherManagement = () => {
       interview_scheduled,
       interview_completed,
       user_created_at,
+      module_quiz_passed,
+      module_quiz_attempts,
+      module_quiz_last_score,
+      module_quiz_passed_at,
+      module_quiz_locked,
+      module_quiz_attempts_remaining,
       milestones,
       interviews,
       milestone_submissions
@@ -918,12 +1060,61 @@ const TeacherManagement = () => {
           </div>
         </div>
 
-        {milestones && milestones.length > 0 && (
+        <div className="details-section">
+          <h3>Module Quiz Progress</h3>
+          <div className="details-grid">
+            <div className="detail-item">
+              <span className="detail-label">Quiz Status:</span>
+              <span className="detail-value">
+                {module_quiz_passed ? (
+                  <span className="badge badge-approved">Passed ✓</span>
+                ) : (
+                  <span className="badge badge-pending">Not Passed</span>
+                )}
+              </span>
+            </div>
+            <div className="detail-item">
+              <span className="detail-label">Last Score:</span>
+              <span className="detail-value">
+                {module_quiz_last_score !== null 
+                  ? `${module_quiz_last_score}%` 
+                  : 'No attempts yet'}
+              </span>
+            </div>
+            <div className="detail-item">
+              <span className="detail-label">Attempts Used:</span>
+              <span className="detail-value">{module_quiz_attempts || 0} / 3</span>
+            </div>
+            <div className="detail-item">
+              <span className="detail-label">Attempts Remaining:</span>
+              <span className="detail-value">
+                {module_quiz_locked ? (
+                  <span style={{ color: '#dc2626' }}>Locked (Max attempts reached)</span>
+                ) : (
+                  `${module_quiz_attempts_remaining || 0}`
+                )}
+              </span>
+            </div>
+            {module_quiz_passed_at && (
+              <div className="detail-item">
+                <span className="detail-label">Passed Date:</span>
+                <span className="detail-value">
+                  {new Date(module_quiz_passed_at).toLocaleDateString()} at {new Date(module_quiz_passed_at).toLocaleTimeString()}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {milestones && milestones.length > 0 && !isPendingReview && (
           <div className="details-section full-width-section">
             <h3>Milestone Progress</h3>
             <div className="milestone-list">
               {milestones.map((milestone) => {
                 const milestoneEvidence = allMilestoneSubmissions.filter((submission) => submission.milestone_id === milestone.id);
+                const redoActionKey = `milestone-redo-${milestone.id}`;
+                const milestoneNeedsRedo = Boolean(milestone.admin_redo_required);
+                const canRequestRedo = Boolean(milestone.is_completed || milestoneNeedsRedo);
 
                 return (
                   <details
@@ -938,14 +1129,23 @@ const TeacherManagement = () => {
                           {toTitleCase(milestone.category || 'General')} | {milestone.activity_count || 0} Activities
                         </small>
                       </span>
-                      <span className={`milestone-status-badge ${milestone.is_completed ? 'completed' : 'pending'}`}>
-                        {milestone.is_completed
+                      <span className={`milestone-status-badge ${milestoneNeedsRedo ? 'redo' : milestone.is_completed ? 'completed' : 'pending'}`}>
+                        {milestoneNeedsRedo
+                          ? 'Redo required'
+                          : milestone.is_completed
                           ? `Completed ${milestone.completed_at ? new Date(milestone.completed_at).toLocaleDateString() : ''}`
                           : 'Pending'}
                       </span>
                     </summary>
 
                     <div className="milestone-collapse-body">
+                      {milestoneNeedsRedo ? (
+                        <div className="milestone-review-alert">
+                          <strong>Redo requested</strong>
+                          <span>{milestone.admin_review_note || 'Admin asked the teacher to complete this milestone again.'}</span>
+                        </div>
+                      ) : null}
+
                       <div className="milestone-evidence-block">
                         {milestoneEvidence.length > 0 ? (
                           <div className="submission-card-list">
@@ -954,6 +1154,7 @@ const TeacherManagement = () => {
                               const fileIsImage = String(submission.file_mime_type || '').startsWith('image/');
                               const submittedTfn = submission.response_data?.tfnNumber;
                               const isTfnSubmission = submission.submission_type === 'tfn';
+                              const isEmploymentContractSubmission = submission.submission_type === 'employment_contract';
                               const typeLabel = getSubmissionTypeLabel(submission.submission_type);
 
                               return (
@@ -995,6 +1196,24 @@ const TeacherManagement = () => {
                                         <span className="detail-value">{formatTfnDisplay(submittedTfn)}</span>
                                       </div>
                                     ) : null}
+                                    {isEmploymentContractSubmission ? (
+                                      <>
+                                        <div className="detail-item">
+                                          <span className="detail-label">Signer Name:</span>
+                                          <span className="detail-value">{submission.response_data?.signerName || 'N/A'}</span>
+                                        </div>
+                                        <div className="detail-item">
+                                          <span className="detail-label">Signature Method:</span>
+                                          <span className="detail-value">{toTitleCase(submission.response_data?.signatureMode || 'N/A')}</span>
+                                        </div>
+                                        <div className="detail-item full-width">
+                                          <span className="detail-label">Signed At:</span>
+                                          <span className="detail-value">
+                                            {submission.response_data?.signedAt ? new Date(submission.response_data.signedAt).toLocaleString() : 'N/A'}
+                                          </span>
+                                        </div>
+                                      </>
+                                    ) : null}
                                   </div>
 
                                   {fileUrl && fileIsImage ? (
@@ -1003,12 +1222,36 @@ const TeacherManagement = () => {
                                     </div>
                                   ) : null}
 
+                                  {isEmploymentContractSubmission && submission.response_data?.drawnSignatureDataUrl ? (
+                                    <div className="wwcc-preview-wrap">
+                                      <img src={submission.response_data.drawnSignatureDataUrl} alt="Employment contract signature" className="wwcc-preview-image signature-preview-image" />
+                                    </div>
+                                  ) : null}
+
+                                  {isEmploymentContractSubmission && submission.response_data?.signatureMode === 'typed' && submission.response_data?.typedSignature ? (
+                                    <div className="typed-signature-preview">
+                                      {submission.response_data.typedSignature}
+                                    </div>
+                                  ) : null}
+
+                                  {isEmploymentContractSubmission ? (
+                                    <button
+                                      type="button"
+                                      className="wwcc-view-link submission-download-btn"
+                                      onClick={() => downloadEmploymentContractPdf(milestone.title, submission.response_data || {})}
+                                    >
+                                      Download Signed Contract PDF
+                                    </button>
+                                  ) : null}
+
                                   {fileUrl ? (
                                     <a href={fileUrl} target="_blank" rel="noreferrer" className="wwcc-view-link">
                                       Open Uploaded File
                                     </a>
                                   ) : isTfnSubmission ? (
                                     <div className="wwcc-missing-file">TFN is stored as secure data (no file upload required).</div>
+                                  ) : isEmploymentContractSubmission ? (
+                                    <div className="wwcc-missing-file">Employment contract is stored as signed response data.</div>
                                   ) : (
                                     <div className="wwcc-missing-file">No file attached to this submission.</div>
                                   )}
@@ -1020,6 +1263,35 @@ const TeacherManagement = () => {
                           <p className="no-data">No uploads or submission evidence for this milestone yet.</p>
                         )}
                       </div>
+
+                      {canRequestRedo ? (
+                        <div className="milestone-review-controls">
+                          <label className="milestone-review-label" htmlFor={`redo-note-${milestone.id}`}>
+                            Admin note for redo request
+                          </label>
+                          <textarea
+                            id={`redo-note-${milestone.id}`}
+                            className="milestone-review-textarea"
+                            value={milestoneReviewNotes[milestone.id] ?? milestone.admin_review_note ?? ''}
+                            onChange={(event) => setMilestoneReviewNotes((prev) => ({
+                              ...prev,
+                              [milestone.id]: event.target.value
+                            }))}
+                            placeholder="Explain what needs to be corrected before resubmission."
+                            rows={3}
+                          />
+                          <div className="milestone-review-actions">
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => handleRequestMilestoneRedo(teacherDetails.id, milestone.id)}
+                              disabled={actionLoading[redoActionKey]}
+                            >
+                              {actionLoading[redoActionKey] ? 'Sending...' : milestoneNeedsRedo ? 'Resend redo request' : 'Request redo'}
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
                     </div>
                   </details>
                 );
@@ -1171,6 +1443,97 @@ const TeacherManagement = () => {
                 </div>
               )}
               <button className="btn btn-secondary" onClick={() => setShowDetailsModal(false)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reject Application Modal */}
+      {showRejectModal && (
+        <div className="modal-overlay">
+          <div className="modal reject-modal">
+            <div className="modal-header">
+              <h3>Reject Application</h3>
+              <button
+                className="modal-close"
+                onClick={() => {
+                  setShowRejectModal(false);
+                  setRejectTargetTeacherId(null);
+                  setRejectReasonCategory('');
+                  setRejectCustomMessage('');
+                }}
+              >
+                ×
+              </button>
+            </div>
+            <div className="modal-body">
+              <div className="reject-modal-notice">
+                <span className="reject-notice-icon">⚠</span>
+                <p>This will reject the teacher's application and notify them by email. Their account will be deactivated.</p>
+              </div>
+              <div className="form-group">
+                <label htmlFor="rejectReasonCategory">
+                  Rejection reason <span className="reject-required">*</span>
+                </label>
+                <select
+                  id="rejectReasonCategory"
+                  value={rejectReasonCategory}
+                  onChange={(e) => setRejectReasonCategory(e.target.value)}
+                >
+                  <option value="">— Select a reason —</option>
+                  <option value="Insufficient qualifications">Insufficient qualifications</option>
+                  <option value="Missing teaching subjects">Missing teaching subjects</option>
+                  <option value="Availability does not meet requirements">Availability does not meet requirements</option>
+                  <option value="Insufficient tutoring experience">Insufficient tutoring experience</option>
+                  <option value="Profile incomplete">Profile incomplete</option>
+                  <option value="Does not meet our standards">Does not meet our standards</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div className="form-group">
+                <label htmlFor="rejectCustomMessage">
+                  {rejectReasonCategory === 'Other' ? (
+                    <>Reason description <span className="reject-required">*</span></>
+                  ) : (
+                    <>Additional message <span className="reject-optional">(optional)</span></>
+                  )}
+                </label>
+                <textarea
+                  id="rejectCustomMessage"
+                  value={rejectCustomMessage}
+                  onChange={(e) => setRejectCustomMessage(e.target.value)}
+                  placeholder={
+                    rejectReasonCategory === 'Other'
+                      ? 'Describe the specific reason for rejection...'
+                      : 'Add any extra context to include in the notification email...'
+                  }
+                  rows={4}
+                />
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button
+                className="btn btn-secondary"
+                onClick={() => {
+                  setShowRejectModal(false);
+                  setRejectTargetTeacherId(null);
+                  setRejectReasonCategory('');
+                  setRejectCustomMessage('');
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                className="btn btn-error"
+                onClick={confirmRejectTeacher}
+                disabled={
+                  !rejectReasonCategory ||
+                  (rejectReasonCategory === 'Other' && !rejectCustomMessage.trim()) ||
+                  actionLoading[rejectTargetTeacherId]
+                }
+              >
+                {actionLoading[rejectTargetTeacherId] ? 'Rejecting...' : 'Confirm Rejection'}
+              </button>
             </div>
           </div>
         </div>

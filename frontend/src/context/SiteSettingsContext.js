@@ -7,7 +7,9 @@ const DEFAULT_GENERAL_SETTINGS = {
   contact_email: 'admin@educatta.com',
   timezone: 'UTC',
   date_format: 'DD/MM/YYYY',
-  time_format: '24h'
+  time_format: '24h',
+  wwcc_document_url: '',
+  wwcc_document_name: ''
 };
 
 const SiteSettingsContext = createContext(null);
@@ -71,6 +73,8 @@ export const SiteSettingsProvider = ({ children }) => {
       siteName: generalSettings.site_name || DEFAULT_GENERAL_SETTINGS.site_name,
       siteDescription: generalSettings.site_description || DEFAULT_GENERAL_SETTINGS.site_description,
       contactEmail: generalSettings.contact_email || DEFAULT_GENERAL_SETTINGS.contact_email,
+      wwccDocumentUrl: generalSettings.wwcc_document_url || '',
+      wwccDocumentName: generalSettings.wwcc_document_name || '',
       refreshSettings
     }),
     [generalSettings, loading, refreshSettings]

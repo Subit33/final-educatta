@@ -516,8 +516,8 @@
   display: flex;
   align-items: stretch;
   gap: 1rem;
-  margin-right: auto;
-  width: min(780px, 100%);
+  width: 100%;
+  flex: 1;
 }
 
 .candidate-score-pill {
@@ -1081,9 +1081,34 @@
   color: var(--warning-text);
 }
 
+.milestone-status-badge.redo {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
 .milestone-collapse-body {
   border-top: 1px solid var(--border);
   padding: 0.9rem 1rem 1rem;
+}
+
+.milestone-review-alert {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 0.9rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: 14px;
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  color: #9a3412;
+}
+
+.milestone-review-alert strong {
+  font-size: 0.84rem;
+}
+
+.milestone-review-alert span {
+  font-size: 0.84rem;
+  line-height: 1.5;
 }
 
 .milestone-evidence-block h4 {
@@ -1141,6 +1166,10 @@
   background: #16a34a;
 }
 
+.submission-type-icon.type-employment_contract {
+  background: #c2410c;
+}
+
 .submission-type-icon.type-generic {
   background: #64748b;
 }
@@ -1168,6 +1197,61 @@
   gap: 0.75rem;
   color: var(--text-muted);
   font-size: 0.85rem;
+}
+
+.signature-preview-image {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  object-fit: contain;
+  padding: 8px;
+}
+
+.typed-signature-preview {
+  margin-top: 0.8rem;
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  border: 1px dashed rgba(148, 163, 184, 0.8);
+  background: #ffffff;
+  color: #0f172a;
+  font-family: "Brush Script MT", "Segoe Script", cursive;
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+.milestone-review-controls {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 0.65rem;
+}
+
+.milestone-review-label {
+  color: var(--text-main);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.milestone-review-textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 92px;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid rgba(203, 213, 225, 0.95);
+  border-radius: 12px;
+  font: inherit;
+  color: var(--text-main);
+  background: #fff;
+}
+
+.milestone-review-textarea:focus {
+  outline: none;
+  border-color: rgba(59, 130, 246, 0.55);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.milestone-review-actions {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .wwcc-item-header strong {
@@ -1462,5 +1546,83 @@
   .btn {
     width: 100%;
   }
+}
+
+/* =========================================
+   REJECT APPLICATION MODAL
+   ========================================= */
+.teacher-management .reject-modal {
+  width: min(520px, calc(100vw - 2rem));
+  max-height: 85vh;
+}
+
+.reject-modal-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #fff7ed 0%, #fef3c7 100%);
+  border: 1px solid #fcd34d;
+  margin-bottom: 1.5rem;
+}
+
+.reject-notice-icon {
+  font-size: 1.1rem;
+  line-height: 1.4;
+  flex-shrink: 0;
+  color: #d97706;
+}
+
+.reject-modal-notice p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #92400e;
+  line-height: 1.5;
+}
+
+.reject-required {
+  color: var(--danger);
+  font-weight: 700;
+  margin-left: 2px;
+}
+
+.reject-optional {
+  font-weight: 400;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  margin-left: 4px;
+}
+
+.reject-modal .form-group select,
+.reject-modal .form-group textarea {
+  border-color: var(--border);
+  transition: border-color 0.18s, box-shadow 0.18s;
+}
+
+.reject-modal .form-group select:focus,
+.reject-modal .form-group textarea:focus {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
+}
+
+.reject-modal .form-group textarea {
+  resize: vertical;
+  min-height: 96px;
+  font-family: inherit;
+  line-height: 1.55;
+}
+
+.reject-modal .modal-footer {
+  gap: 0.75rem;
+}
+
+.reject-modal .btn-error {
+  min-width: 140px;
+}
+
+.reject-modal .btn-error:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 

@@ -648,6 +648,15 @@ select.form-input {
   line-height: 1;
 }
 
+.subject-pill {
+  min-width: 120px;
+  max-width: none;
+  padding: 11px 10px;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-size: 0.78rem;
+}
+
 .day-pill:hover {
   border-color: #c7d2fe;
   background: #f0effd;

@@ -31,6 +31,22 @@ export const AuthProvider = ({ children }) => {
             localStorage.setItem('studentStatus', u.sign_up_status);
           }
           setUser(u);
+
+          if (u?.role === 'teacher') {
+            api.get('/teachers/me')
+              .then((teacherResponse) => {
+                const status = teacherResponse.data?.application_status || 'pending';
+                localStorage.setItem('teacherStatus', status);
+                setTeacherStatus(status);
+                localStorage.setItem(
+                  `teacherModuleQuizPassed:${u.id}`,
+                  teacherResponse.data?.module_quiz_passed ? 'true' : 'false'
+                );
+              })
+              .catch(() => {
+                // Keep auth bootstrap resilient if teacher profile call fails.
+              });
+          }
           // Don't redirect here, let the component handle it
         })
         .catch(error => {

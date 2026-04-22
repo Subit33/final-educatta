@@ -312,6 +312,25 @@
   font-weight: 700;
 }
 
+.teacher-milestone-redo-banner {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 20px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: #fff7ed;
+  color: #9a3412;
+  border: 1px solid #fdba74;
+}
+
+.teacher-milestone-redo-banner strong {
+  font-size: 0.98rem;
+}
+
+.teacher-milestone-redo-banner span {
+  line-height: 1.55;
+}
+
 .teacher-milestone-activity-list {
   display: grid;
   gap: 16px;
@@ -362,6 +381,127 @@
   border: 1px solid rgba(191, 219, 254, 0.5);
 }
 
+.teacher-contract-card {
+  display: grid;
+  gap: 18px;
+}
+
+.teacher-contract-reader {
+  margin-top: 4px;
+}
+
+.teacher-contract-signing-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.teacher-contract-field {
+  display: grid;
+  gap: 10px;
+}
+
+.teacher-contract-input {
+  width: 100%;
+  min-height: 52px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: #ffffff;
+  color: #10243f;
+  font-size: 0.98rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.teacher-contract-input:focus {
+  outline: none;
+  border-color: rgba(37, 99, 235, 0.6);
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12);
+}
+
+.teacher-contract-signature-input {
+  font-family: "Brush Script MT", "Segoe Script", cursive;
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+.teacher-contract-mode-switch {
+  display: inline-flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.teacher-contract-mode-btn {
+  border: 1px solid rgba(191, 219, 254, 0.9);
+  background: #f8fbff;
+  color: #33506f;
+  border-radius: 999px;
+  padding: 10px 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.teacher-contract-mode-btn.active {
+  background: linear-gradient(135deg, #dbeafe 0%, #e0ecff 100%);
+  color: #1d4ed8;
+  border-color: rgba(37, 99, 235, 0.45);
+  box-shadow: 0 10px 24px rgba(37, 99, 235, 0.1);
+}
+
+.teacher-contract-draw-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.teacher-contract-clear-btn {
+  border: 1px solid rgba(191, 219, 254, 0.9);
+  background: #ffffff;
+  color: #1d4ed8;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.teacher-contract-canvas {
+  width: 100%;
+  max-width: 560px;
+  border-radius: 18px;
+  border: 1px dashed #60a5fa;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.98), rgba(248,251,255,0.98)),
+    repeating-linear-gradient(
+      to bottom,
+      transparent,
+      transparent 30px,
+      rgba(191, 219, 254, 0.38) 31px,
+      transparent 32px
+    );
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.teacher-contract-canvas.disabled {
+  opacity: 0.8;
+  cursor: default;
+}
+
+.teacher-contract-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.teacher-contract-download-btn[disabled] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
 .teacher-wwcc-copy-block {
   display: grid;
   gap: 12px;
@@ -381,6 +521,7 @@
 
 .teacher-wwcc-link {
   width: fit-content;
+  cursor: pointer;
 }
 
 .teacher-wwcc-spacer {
@@ -693,6 +834,89 @@
   color: #526277;
 }
 
+.teacher-wwcc-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at top right, rgba(59, 130, 246, 0.18), transparent 34%),
+    rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(6px);
+}
+
+.teacher-wwcc-modal {
+  width: min(100%, 980px);
+  max-height: 88vh;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: 14px;
+  padding: 22px;
+  border-radius: 24px;
+  border: 1px solid rgba(191, 219, 254, 0.7);
+  background:
+    radial-gradient(circle at top right, rgba(96, 165, 250, 0.14), transparent 36%),
+    linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  box-shadow: 0 26px 70px rgba(15, 23, 42, 0.3);
+}
+
+.teacher-wwcc-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.teacher-wwcc-modal-header h3 {
+  margin: 0;
+  font-size: 1.3rem;
+  color: #0f172a;
+}
+
+.teacher-wwcc-modal-close {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid #d7e4f6;
+  background: #ffffff;
+  color: #475569;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.teacher-wwcc-modal-subtitle {
+  margin: 0;
+  color: #5f7186;
+  font-size: 0.92rem;
+}
+
+.teacher-wwcc-modal-viewer-wrap {
+  min-height: 420px;
+  border-radius: 18px;
+  border: 1px solid #dbe7f4;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.teacher-wwcc-modal-viewer {
+  width: 100%;
+  height: 100%;
+  min-height: 420px;
+  border: none;
+}
+
+.teacher-wwcc-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
 @media (max-width: 1024px) {
   .teacher-milestones-layout,
   .teacher-milestones-hero {
@@ -726,5 +950,25 @@
 
   .teacher-scroll-content.policy {
     max-height: 280px;
+  }
+
+  .teacher-wwcc-modal-overlay {
+    padding: 12px;
+  }
+
+  .teacher-wwcc-modal {
+    width: min(100%, 100%);
+    max-height: 94vh;
+    padding: 16px;
+    border-radius: 18px;
+  }
+
+  .teacher-wwcc-modal-actions {
+    justify-content: stretch;
+  }
+
+  .teacher-wwcc-modal-actions .teacher-resource-link,
+  .teacher-wwcc-modal-actions .teacher-milestone-submit {
+    width: 100%;
   }
 }
