@@ -111,22 +111,6 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-app.get('/api/test', async (req, res) => {
-  try {
-    const result = await db.query('SELECT * FROM users');
-    res.json({
-      message: 'API and DB are working ✅',
-      users: result.rows, // all user rows from DB
-    });
-  } catch (error) {
-    console.error('Database connection or query error:', error);
-    res.status(500).json({
-      message: 'Database query failed ❌',
-      error: error.message,
-    });
-  }
-});
-
 app.use((error, req, res, next) => {
   if (error && error.message === 'Origin not allowed by CORS') {
     return res.status(403).json({ message: 'Request blocked by CORS policy' });

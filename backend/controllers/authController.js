@@ -24,27 +24,6 @@ const buildOtpHash = (otpCode) => {
 
 const generateOtpCode = () => String(Math.floor(100000 + Math.random() * 900000));
 
-const ensurePasswordResetOtpTable = async () => {
-  await db.query(`
-    CREATE TABLE IF NOT EXISTS public.password_reset_otps (
-      id SERIAL PRIMARY KEY,
-      user_id INTEGER NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
-      otp_hash VARCHAR(255) NOT NULL,
-      expires_at TIMESTAMP NOT NULL,
-      attempt_count INTEGER NOT NULL DEFAULT 0,
-      max_attempts INTEGER NOT NULL DEFAULT 5,
-      used_at TIMESTAMP NULL,
-      created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-      updated_at TIMESTAMP NOT NULL DEFAULT NOW()
-    )
-  `);
-
-  await db.query(`
-    CREATE INDEX IF NOT EXISTS idx_password_reset_otps_user_created
-    ON public.password_reset_otps(user_id, created_at DESC)
-  `);
-};
-
 const register = async (req, res) => {
   try {
     const { 
@@ -340,8 +319,6 @@ const getMe = async (req, res) => {
 
 const forgotPassword = async (req, res) => {
   try {
-    await ensurePasswordResetOtpTable();
-
     const email = (req.body?.email || '').trim().toLowerCase();
 
     if (!email) {
@@ -436,8 +413,6 @@ const forgotPassword = async (req, res) => {
 
 const resetPassword = async (req, res) => {
   try {
-    await ensurePasswordResetOtpTable();
-
     const { token, email, otp, password } = req.body || {};
 
     if (!password || password.length < 8) {
