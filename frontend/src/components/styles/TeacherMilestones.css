@@ -84,6 +84,70 @@
   font-size: 0.95rem;
 }
 
+.teacher-milestones-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.64);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1200;
+  padding: 16px;
+}
+
+.teacher-milestones-modal {
+  width: min(420px, 100%);
+  background: #fff;
+  border-radius: 18px;
+  padding: 22px;
+  border: 1px solid rgba(148, 163, 184, 0.36);
+  box-shadow: 0 24px 52px rgba(15, 23, 42, 0.24);
+}
+
+.teacher-milestones-modal h3 {
+  margin: 0 0 8px;
+  color: #0f172a;
+}
+
+.teacher-milestones-modal p {
+  margin: 0;
+  color: #475569;
+}
+
+.teacher-milestones-modal-actions {
+  margin-top: 18px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.teacher-milestones-modal-btn {
+  border: none;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.teacher-milestones-modal-btn.secondary {
+  background: #cbd5e1;
+  color: #0f172a;
+}
+
+.teacher-milestones-modal-btn.secondary:hover {
+  background: #94a3b8;
+}
+
+.teacher-milestones-modal-btn.danger {
+  background: #dc2626;
+  color: #fff;
+}
+
+.teacher-milestones-modal-btn.danger:hover {
+  background: #b91c1c;
+}
+
 .teacher-milestones-hero h1 {
   margin: 0 0 10px;
   font-size: clamp(2rem, 4vw, 2.8rem);
@@ -849,11 +913,11 @@
 }
 
 .teacher-wwcc-modal {
-  width: min(100%, 980px);
+  width: min(100%, 1180px);
   max-height: 88vh;
   overflow: hidden;
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
   gap: 14px;
   padding: 22px;
   border-radius: 24px;
@@ -896,7 +960,7 @@
 }
 
 .teacher-wwcc-modal-viewer-wrap {
-  min-height: 420px;
+  min-height: min(70vh, 780px);
   border-radius: 18px;
   border: 1px solid #dbe7f4;
   background: #ffffff;
@@ -906,8 +970,14 @@
 .teacher-wwcc-modal-viewer {
   width: 100%;
   height: 100%;
-  min-height: 420px;
+  min-height: min(70vh, 780px);
   border: none;
+}
+
+.teacher-wwcc-modal-hint {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.84rem;
 }
 
 .teacher-wwcc-modal-actions {

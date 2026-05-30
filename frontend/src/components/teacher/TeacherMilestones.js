@@ -74,6 +74,12 @@ const resolveUploadUrl = (filePath) => {
   return normalizedPath;
 };
 
+const buildPdfViewerUrl = (fileUrl) => {
+  if (!fileUrl) return '';
+  const hasHash = fileUrl.includes('#');
+  return `${fileUrl}${hasHash ? '&' : '#'}view=FitH&zoom=page-width`;
+};
+
 const sanitizeFileNameSegment = (value = '') =>
   String(value)
     .trim()
@@ -91,6 +97,7 @@ const TeacherMilestones = () => {
   const [successMessage, setSuccessMessage] = useState('');
   const [validationMap, setValidationMap] = useState({});
   const [scrollProgressMap, setScrollProgressMap] = useState({});
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
   const { wwccDocumentUrl, wwccDocumentName } = useSiteSettings();
   const signatureCanvasRefs = useRef({});
   const signatureDrawingRefs = useRef({});
@@ -102,9 +109,28 @@ const TeacherMilestones = () => {
   const { updateTeacherStatus, logout } = useAuth();
   const navigate = useNavigate();
 
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
+  const handleLogoutClick = (event) => {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    setShowLogoutModal(true);
+  };
+
+  const confirmLogout = async () => {
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } catch (error) {
+      console.error('Logout failed:', error);
+      navigate('/login', { replace: true });
+    } finally {
+      setShowLogoutModal(false);
+    }
+  };
+
+  const cancelLogout = () => {
+    setShowLogoutModal(false);
   };
 
   const getTaskState = (value) => {
@@ -634,7 +660,7 @@ const TeacherMilestones = () => {
       <section className="teacher-milestones-hero">
         <div>
           <div className="teacher-milestones-hero-actions">
-            <button type="button" className="teacher-milestones-logout" onClick={handleLogout}>
+            <button type="button" className="teacher-milestones-logout" onClick={handleLogoutClick}>
               <span className="teacher-milestones-logout-icon">🚪</span>
               Logout
             </button>
@@ -1188,6 +1214,23 @@ const TeacherMilestones = () => {
       </div>
       </div>
 
+      {showLogoutModal ? (
+        <div className="teacher-milestones-modal-backdrop" onClick={cancelLogout}>
+          <div className="teacher-milestones-modal" onClick={(event) => event.stopPropagation()}>
+            <h3>Confirm logout</h3>
+            <p>Are you sure you want to log out now?</p>
+            <div className="teacher-milestones-modal-actions">
+              <button type="button" className="teacher-milestones-modal-btn secondary" onClick={cancelLogout}>
+                Cancel
+              </button>
+              <button type="button" className="teacher-milestones-modal-btn danger" onClick={confirmLogout}>
+                Logout
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {wwccDocumentModal.open ? (
         <div className="teacher-wwcc-modal-overlay" onClick={closeWwccDocumentModal}>
           <div className="teacher-wwcc-modal" onClick={(event) => event.stopPropagation()}>
@@ -1209,11 +1252,13 @@ const TeacherMilestones = () => {
 
             <div className="teacher-wwcc-modal-viewer-wrap">
               <iframe
-                src={wwccDocumentModal.url}
+                src={buildPdfViewerUrl(wwccDocumentModal.url)}
                 title="WWCC document"
                 className="teacher-wwcc-modal-viewer"
               />
             </div>
+
+            <p className="teacher-wwcc-modal-hint">If the embedded preview looks soft, open it in a new tab for full-resolution rendering.</p>
 
             <div className="teacher-wwcc-modal-actions">
               <a

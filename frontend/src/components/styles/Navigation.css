@@ -62,6 +62,51 @@
   background-color: var(--color-gray-50);
 }
 
+.nav-logout-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1200;
+  padding: 16px;
+}
+
+.nav-logout-modal {
+  width: min(420px, 100%);
+  background: #fff;
+  border-radius: 16px;
+  padding: 22px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  box-shadow: 0 24px 50px rgba(15, 23, 42, 0.2);
+}
+
+.nav-logout-modal h3 {
+  margin: 0 0 8px;
+}
+
+.nav-logout-modal p {
+  margin: 0;
+  color: var(--color-gray-700);
+}
+
+.nav-logout-modal-actions {
+  margin-top: 18px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.nav-logout-cancel {
+  background: #475569;
+}
+
+.nav-logout-cancel:hover {
+  background: #334155;
+}
+
 /* Responsive Design */
 @media (max-width: 768px) {
   .navbar {

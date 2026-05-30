@@ -38,7 +38,7 @@ const wwccDocumentStorage = multer.diskStorage({
 const wwccDocumentUpload = multer({
   storage: wwccDocumentStorage,
   limits: {
-    fileSize: 10 * 1024 * 1024
+    fileSize: 30 * 1024 * 1024
   },
   fileFilter: (_req, file, cb) => {
     if (file.mimetype === 'application/pdf') {
@@ -58,7 +58,7 @@ const handleWwccDocumentUpload = (req, res, next) => {
     }
 
     if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
-      res.status(400).json({ message: 'WWCC document must be 10MB or smaller.' });
+      res.status(400).json({ message: 'WWCC document must be 30MB or smaller.' });
       return;
     }
 

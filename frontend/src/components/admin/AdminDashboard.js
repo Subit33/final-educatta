@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import {
   ArcElement,
   CategoryScale,
@@ -179,88 +178,63 @@ const AdminDashboard = () => {
   };
 
   const totalStudents = safeNumber(stats.totalStudents);
+  const totalTeachers = safeNumber(stats.totalTeachers);
   const paidStudents = safeNumber(stats.paidStudents);
   const trialStudents = safeNumber(stats.trialStudents);
+  const activeTeachers = safeNumber(stats.activeTeachers);
+  const pendingStudentInterviews = safeNumber(stats.pendingStudentInterviews);
+  const pendingTeacherInterviews = safeNumber(stats.pendingTeacherInterviews);
+  const pendingTeacherApplications = safeNumber(stats.pendingTeacherApplications);
   const paidRatio = totalStudents > 0 ? Math.round((paidStudents / totalStudents) * 100) : 0;
   const trialRatio = totalStudents > 0 ? Math.round((trialStudents / totalStudents) * 100) : 0;
 
-  const quickLinks = [
+  const teacherActivationRate = totalTeachers > 0
+    ? Math.round((activeTeachers / totalTeachers) * 100)
+    : 0;
+  const pendingWorkTotal = pendingStudentInterviews + pendingTeacherInterviews + pendingTeacherApplications;
+  const onboardingPressure = totalTeachers > 0
+    ? Math.round(((pendingTeacherInterviews + pendingTeacherApplications) / totalTeachers) * 100)
+    : 0;
+
+  const priorityQueue = [
     {
-      to: '/admin/students',
-      iconClass: 'fa-solid fa-user-graduate',
-      title: 'Students',
-      subtitle: 'Accounts, status, and details',
-      stat: `${totalStudents.toLocaleString()} total`
+      label: 'Teacher applications awaiting decision',
+      value: pendingTeacherApplications,
+      level: pendingTeacherApplications >= 10 ? 'high' : pendingTeacherApplications >= 4 ? 'medium' : 'low',
+      note: pendingTeacherApplications >= 10 ? 'Needs immediate review today' : 'Keep this queue near zero'
     },
     {
-      to: '/admin/teachers',
-      iconClass: 'fa-solid fa-chalkboard-user',
-      title: 'Teachers',
-      subtitle: 'Applications and approvals',
-      stat: `${safeNumber(stats.totalTeachers).toLocaleString()} total`
+      label: 'Teacher interviews waiting follow-up',
+      value: pendingTeacherInterviews,
+      level: pendingTeacherInterviews >= 8 ? 'high' : pendingTeacherInterviews >= 3 ? 'medium' : 'low',
+      note: pendingTeacherInterviews >= 8 ? 'Schedule approvals and close outcomes' : 'Follow-up backlog is manageable'
     },
     {
-      to: '/admin/interviews',
-      iconClass: 'fa-regular fa-calendar-check',
-      title: 'Student Interviews',
-      subtitle: 'Scheduling and outcomes',
-      stat: `${safeNumber(stats.pendingStudentInterviews)} pending`
+      label: 'Student interviews still pending',
+      value: pendingStudentInterviews,
+      level: pendingStudentInterviews >= 15 ? 'high' : pendingStudentInterviews >= 6 ? 'medium' : 'low',
+      note: pendingStudentInterviews >= 15 ? 'Candidate response times may degrade' : 'Current response pace is healthy'
+    }
+  ];
+
+  const operationSignals = [
+    {
+      title: 'Teacher Activation Rate',
+      value: `${teacherActivationRate}%`,
+      description: 'Share of active teachers out of all teacher accounts',
+      tone: teacherActivationRate >= 60 ? 'good' : teacherActivationRate >= 35 ? 'watch' : 'risk'
     },
     {
-      to: '/admin/teacher-interviews',
-      iconClass: 'fa-regular fa-calendar-plus',
-      title: 'Teacher Interviews',
-      subtitle: 'Interview queue and approvals',
-      stat: `${safeNumber(stats.pendingTeacherInterviews)} pending`
+      title: 'Onboarding Pressure',
+      value: `${onboardingPressure}%`,
+      description: 'Pending teacher interview + application load vs total teacher volume',
+      tone: onboardingPressure <= 15 ? 'good' : onboardingPressure <= 30 ? 'watch' : 'risk'
     },
     {
-      to: '/admin/courses',
-      iconClass: 'fa-solid fa-book-open-reader',
-      title: 'Courses',
-      subtitle: 'Curriculum and configuration',
-      stat: 'Manage catalog'
-    },
-    {
-      to: '/admin/classes',
-      iconClass: 'fa-solid fa-people-group',
-      title: 'Classes',
-      subtitle: 'Class setup and rosters',
-      stat: 'Plan structure'
-    },
-    {
-      to: '/admin/syllabi',
-      iconClass: 'fa-solid fa-list-check',
-      title: 'Weekly Syllabi',
-      subtitle: 'Progressive learning plans',
-      stat: 'Keep updated'
-    },
-    {
-      to: '/admin/milestones',
-      iconClass: 'fa-solid fa-flag-checkered',
-      title: 'Milestones',
-      subtitle: 'Teacher onboarding flow',
-      stat: 'Policy aligned'
-    },
-    {
-      to: '/admin/reports',
-      iconClass: 'fa-solid fa-chart-column',
-      title: 'Reports',
-      subtitle: 'Performance and trends',
-      stat: 'Insights ready'
-    },
-    {
-      to: '/admin/settings',
-      iconClass: 'fa-solid fa-gear',
-      title: 'Settings',
-      subtitle: 'Platform controls',
-      stat: 'System options'
-    },
-    {
-      to: '/admin/access',
-      iconClass: 'fa-solid fa-user-shield',
-      title: 'Access Control',
-      subtitle: 'Users, roles, and branches',
-      stat: 'Manage permissions'
+      title: 'Current Pending Workload',
+      value: pendingWorkTotal.toLocaleString(),
+      description: 'Combined student interviews, teacher interviews, and teacher applications',
+      tone: pendingWorkTotal <= 20 ? 'good' : pendingWorkTotal <= 40 ? 'watch' : 'risk'
     }
   ];
 
@@ -291,12 +265,8 @@ const AdminDashboard = () => {
     <div className="dashboard-container">
       <header className="dashboard-header">
         <div>
-          <h1>Admin Command Center</h1>
+          <h1>Admin Dashboard</h1>
           <p className="dashboard-subtitle">Everything you need to run Educatta today, from onboarding to classes and reporting.</p>
-        </div>
-        <div className="header-actions">
-          <Link to="/admin/reports" className="header-action-btn">Open Reports</Link>
-          <Link to="/admin/settings" className="header-action-btn light">System Settings</Link>
         </div>
       </header>
 
@@ -404,23 +374,41 @@ const AdminDashboard = () => {
       </section>
 
       <section className="management-section">
-        <h2 className="section-title">Admin Modules</h2>
-        <div className="management-grid">
-          {quickLinks.map((item) => (
-            <Link key={item.to} to={item.to} className="management-card">
-              <div className="card-icon">
-                <i className={item.iconClass}></i>
-              </div>
-              <div className="card-content">
-                <h3>{item.title}</h3>
-                <p>{item.subtitle}</p>
-              </div>
-              <div className="card-footer">
-                <span className="card-stat">{item.stat}</span>
-                <span className="card-arrow">&rarr;</span>
-              </div>
-            </Link>
-          ))}
+        <h2 className="section-title">Operational Focus</h2>
+        <div className="ops-grid">
+          <article className="ops-card ops-priority">
+            <div className="ops-card-header">
+              <h3>Priority Queue</h3>
+              <span>Review first</span>
+            </div>
+            <div className="ops-priority-list">
+              {priorityQueue.map((item) => (
+                <div key={item.label} className={`ops-priority-item ${item.level}`}>
+                  <div>
+                    <strong>{item.label}</strong>
+                    <p>{item.note}</p>
+                  </div>
+                  <span className="ops-priority-value">{item.value.toLocaleString()}</span>
+                </div>
+              ))}
+            </div>
+          </article>
+
+          <article className="ops-card ops-signals">
+            <div className="ops-card-header">
+              <h3>System Signals</h3>
+              <span>Health indicators</span>
+            </div>
+            <div className="ops-signals-grid">
+              {operationSignals.map((signal) => (
+                <div key={signal.title} className={`ops-signal ${signal.tone}`}>
+                  <span>{signal.title}</span>
+                  <strong>{signal.value}</strong>
+                  <p>{signal.description}</p>
+                </div>
+              ))}
+            </div>
+          </article>
         </div>
       </section>
     </div>

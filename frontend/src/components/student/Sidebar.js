@@ -114,10 +114,16 @@ const StudentSidebar = () => {
     setShowLogoutConfirm(true);
   };
 
-  const confirmLogout = () => {
-    logout();
-    navigate('/login');
-    setShowLogoutConfirm(false);
+  const confirmLogout = async () => {
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } catch (error) {
+      console.error('Logout failed:', error);
+      navigate('/login', { replace: true });
+    } finally {
+      setShowLogoutConfirm(false);
+    }
   };
 
   const cancelLogout = () => {

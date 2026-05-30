@@ -104,15 +104,32 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const logout = (options = {}) => {
+  const logout = async (options = {}) => {
     const { silent = false } = options;
 
+    try {
+      // Call backend logout endpoint if token exists
+      const token = localStorage.getItem('token');
+      if (token) {
+        try {
+          await api.post('/auth/logout');
+        } catch (error) {
+          // Even if logout API fails, continue with client-side cleanup
+          console.warn('Backend logout failed, proceeding with client-side cleanup:', error);
+        }
+      }
+    } catch (error) {
+      console.error('Logout error:', error);
+    }
+
+    // Clear all local data
     localStorage.removeItem('token');
     localStorage.removeItem('studentStatus');
     localStorage.removeItem('profileCompleted');
     localStorage.removeItem('teacherStatus');
     setTeacherStatus(null);
     setUser(null);
+    
     if (!silent) {
       toast('Logged out. See you soon!', { icon: '👋', duration: 2500 });
     }

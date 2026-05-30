@@ -41,10 +41,16 @@ const TeacherCourses = () => {
     setShowLogoutModal(true);
   };
 
-  const confirmLogout = () => {
-    logout();
-    navigate('/login');
-    setShowLogoutModal(false);
+  const confirmLogout = async () => {
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } catch (error) {
+      console.error('Logout failed:', error);
+      navigate('/login', { replace: true });
+    } finally {
+      setShowLogoutModal(false);
+    }
   };
 
   const cancelLogout = () => {

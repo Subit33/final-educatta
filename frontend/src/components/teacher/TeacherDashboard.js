@@ -21,10 +21,17 @@ const TeacherDashboard = () => {
     setShowLogoutModal(true);
   };
 
-  const confirmLogout = () => {
-    logout();
-    navigate('/login');
-    setShowLogoutModal(false);
+  const confirmLogout = async () => {
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } catch (error) {
+      console.error('Logout failed:', error);
+      // Even if logout fails, force redirect to login
+      navigate('/login', { replace: true });
+    } finally {
+      setShowLogoutModal(false);
+    }
   };
 
   const cancelLogout = () => {
@@ -354,7 +361,7 @@ if (applicationStatus === 'active') {
 
         <article className="dashboard-focus-card">
           <span className="dashboard-focus-label">Classroom Rhythm</span>
-          <h3>Prep -> Teach -> Reflect</h3>
+          <h3>Prep {'->'} Teach {'->'} Reflect</h3>
           <p>
             Keep your week predictable by preparing materials in advance and capturing
             quick notes after every class.
@@ -374,7 +381,7 @@ if (applicationStatus === 'active') {
       <section className="dashboard-creative-strip">
         <article>
           <span>Teaching Flow</span>
-          <strong>Plan -> Deliver -> Review</strong>
+          <strong>Plan {'->'} Deliver {'->'} Review</strong>
         </article>
         <article>
           <span>Classroom Pulse</span>

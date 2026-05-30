@@ -614,10 +614,17 @@ const TeacherModules = () => {
     }
   };
 
-  const confirmLogout = () => {
-    logout();
-    navigate('/login');
-    setShowLogoutModal(false);
+  const confirmLogout = async () => {
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } catch (error) {
+      console.error('Logout failed:', error);
+      // Even if logout fails, force redirect to login
+      navigate('/login', { replace: true });
+    } finally {
+      setShowLogoutModal(false);
+    }
   };
 
   const currentSectionCount = pages.filter((page) => page.sectionTitle === currentPage.sectionTitle).length;

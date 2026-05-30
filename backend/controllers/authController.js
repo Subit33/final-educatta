@@ -586,4 +586,25 @@ const resetPassword = async (req, res) => {
   }
 };
 
-module.exports = { register, login, getMe, forgotPassword, resetPassword };
+const logout = async (req, res) => {
+  try {
+    // The user should be attached to the request by the auth middleware
+    if (!req.user) {
+      return res.status(401).json({ message: 'Not authenticated' });
+    }
+
+    // Log the logout event for audit purposes
+    console.log(`User ${req.user.email} (ID: ${req.user.id}) logged out at ${new Date().toISOString()}`);
+
+    // In a token-based auth system, logout is primarily handled client-side.
+    // The backend just confirms the logout was processed.
+    // If we implement token blacklisting in the future, this is where we'd add to the blacklist.
+
+    res.json({ message: 'Logged out successfully' });
+  } catch (error) {
+    console.error('Logout error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+module.exports = { register, login, getMe, forgotPassword, resetPassword, logout };

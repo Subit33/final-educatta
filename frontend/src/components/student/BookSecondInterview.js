@@ -165,11 +165,11 @@ const BookSecondInterview = () => {
       if (typeof logout === 'function') {
         await logout();
       }
-      navigate('/login');
-      setShowLogoutModal(false);
+      navigate('/login', { replace: true });
     } catch (error) {
       console.error('Error during logout:', error);
-      navigate('/login');
+      navigate('/login', { replace: true });
+    } finally {
       setShowLogoutModal(false);
     }
   };

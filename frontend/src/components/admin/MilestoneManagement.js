@@ -4,6 +4,8 @@ import toast from 'react-hot-toast';
 import { useSiteSettings } from '../../context/SiteSettingsContext';
 import '../styles/MilestoneManagement.css';
 
+const MAX_WWCC_FILE_SIZE = 30 * 1024 * 1024;
+
 const resolveUploadUrl = (filePath) => {
   if (!filePath) return '';
   if (filePath.startsWith('http://') || filePath.startsWith('https://')) return filePath;
@@ -66,6 +68,16 @@ const MilestoneManagement = () => {
   const handleUploadWwccDocument = async () => {
     if (!wwccDocumentFile) {
       toast.error('Select a WWCC PDF before uploading.');
+      return;
+    }
+
+    if (wwccDocumentFile.type !== 'application/pdf') {
+      toast.error('Only PDF files are supported for the WWCC reference document.');
+      return;
+    }
+
+    if (wwccDocumentFile.size > MAX_WWCC_FILE_SIZE) {
+      toast.error('WWCC document must be 30MB or smaller.');
       return;
     }
 
@@ -144,7 +156,7 @@ const MilestoneManagement = () => {
           <div className="catalog-head">
             <div>
               <h2>WWCC Reference Document</h2>
-              <p>Upload the PDF shown to teachers from the WWCC milestone popup.</p>
+              <p>Upload a high-quality PDF (up to 30MB) shown to teachers from the WWCC milestone popup.</p>
             </div>
           </div>
 
@@ -171,7 +183,7 @@ const MilestoneManagement = () => {
 
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn btn-primary wwcc-upload-btn"
                 onClick={handleUploadWwccDocument}
                 disabled={wwccUploading || wwccRemoving || !wwccDocumentFile}
               >

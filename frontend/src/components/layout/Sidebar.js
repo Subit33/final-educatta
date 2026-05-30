@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useSiteSettings } from '../../context/SiteSettingsContext';
@@ -377,14 +378,25 @@ const Sidebar = () => {
     }
   };
 
-  const handleLogoutClick = () => {
+  const handleLogoutClick = (event) => {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
     setShowLogoutConfirm(true);
   };
 
-  const confirmLogout = () => {
-    logout();
-    navigate('/login');
-    setShowLogoutConfirm(false);
+  const confirmLogout = async () => {
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } catch (error) {
+      console.error('Logout failed:', error);
+      // Even if logout fails, force redirect to login
+      navigate('/login', { replace: true });
+    } finally {
+      setShowLogoutConfirm(false);
+    }
   };
 
   const cancelLogout = () => {
@@ -398,6 +410,27 @@ const Sidebar = () => {
 
     return `${user.role.charAt(0).toUpperCase()}${user.role.slice(1)} Portal`;
   };
+
+  useEffect(() => {
+    if (!showLogoutConfirm) {
+      return undefined;
+    }
+
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setShowLogoutConfirm(false);
+      }
+    };
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleEscape);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [showLogoutConfirm]);
 
   const toggleSidebar = () => {
     setIsCollapsed(!isCollapsed);
@@ -418,7 +451,35 @@ const Sidebar = () => {
   const profilePictureUrl = resolveAssetUrl(user?.profile_picture);
   const initials = user ? `${user.first_name.charAt(0)}${user.last_name.charAt(0)}` : 'U';
 
+  const logoutModal = showLogoutConfirm && typeof document !== 'undefined'
+    ? createPortal(
+        <div className="sidebar-logout-overlay" onClick={cancelLogout}>
+          <div className="sidebar-logout-modal" onClick={(event) => event.stopPropagation()}>
+            <button type="button" className="sidebar-logout-close" onClick={cancelLogout} aria-label="Close logout modal">
+              ×
+            </button>
+            <div className="sidebar-logout-icon-shell">
+              <span className="sidebar-logout-icon">↗</span>
+            </div>
+            <div className="sidebar-logout-badge">{getPortalLabel()}</div>
+            <h3>Ready to sign out?</h3>
+            <p>Your account state and progress are saved. You can sign back in any time to continue.</p>
+            <div className="sidebar-logout-note">
+              <strong>Nothing will be lost</strong>
+              <span>You can return later and pick up exactly where you left off.</span>
+            </div>
+            <div className="sidebar-logout-actions">
+              <button type="button" className="sidebar-logout-cancel" onClick={cancelLogout}>Stay here</button>
+              <button type="button" className="sidebar-logout-confirm" onClick={confirmLogout}>Logout</button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )
+    : null;
+
   return (
+    <>
     <aside className={`sidebar ${isCollapsed ? 'collapsed' : ''}`}>
       <div className="sidebar-header">
         <div className="logo-container">
@@ -487,7 +548,7 @@ const Sidebar = () => {
             </div>
           </div>
         )}
-        <button className="logout-btn" onClick={handleLogoutClick} title={isCollapsed ? 'Logout' : ''}>
+        <button type="button" className="logout-btn" onClick={handleLogoutClick} title={isCollapsed ? 'Logout' : ''}>
           <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
             <path fillRule="evenodd" d="M3 3a1 1 0 00-1 1v12a1 1 0 102 0V4a1 1 0 00-1-1zm10.293 9.293a1 1 0 001.414 1.414l3-3a1 1 0 000-1.414l-3-3a1 1 0 10-1.414 1.414l2.293 2.293-2.293 2.293z" clipRule="evenodd" />
           </svg>
@@ -495,30 +556,9 @@ const Sidebar = () => {
         </button>
       </div>
 
-      {showLogoutConfirm && (
-        <div className="sidebar-logout-overlay" onClick={cancelLogout}>
-          <div className="sidebar-logout-modal" onClick={(event) => event.stopPropagation()}>
-            <button type="button" className="sidebar-logout-close" onClick={cancelLogout} aria-label="Close logout modal">
-              ×
-            </button>
-            <div className="sidebar-logout-icon-shell">
-              <span className="sidebar-logout-icon">↗</span>
-            </div>
-            <div className="sidebar-logout-badge">{getPortalLabel()}</div>
-            <h3>Ready to sign out?</h3>
-            <p>Your account state and progress are saved. You can sign back in any time to continue.</p>
-            <div className="sidebar-logout-note">
-              <strong>Nothing will be lost</strong>
-              <span>You can return later and pick up exactly where you left off.</span>
-            </div>
-            <div className="sidebar-logout-actions">
-              <button className="sidebar-logout-cancel" onClick={cancelLogout}>Stay here</button>
-              <button className="sidebar-logout-confirm" onClick={confirmLogout}>Logout</button>
-            </div>
-          </div>
-        </div>
-      )}
     </aside>
+    {logoutModal}
+    </>
   );
 };
 
